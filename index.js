@@ -56,6 +56,15 @@ function buildConfigSchema() {
   if (Schema === undefined) return undefined;
   try {
     return Schema.object({
+      baseURL: Schema.string()
+        .default(DEFAULT_BASE_URL)
+        .description('PlusVibeAPI base URL used by the built-in tools and web providers.'),
+      keyRef: Schema.string()
+        .default(DEFAULT_KEY_REF)
+        .description('DSH credential name that stores the PlusVibeAPI key.'),
+      searchMode: Schema.string()
+        .default('turbo')
+        .description('PlusVibeAPI web-search mode: turbo, base, pro or summary.'),
       onboarding_completed: Schema.boolean()
         .default(false)
         .description('Set by the RU AI Gateways onboarding wizard; do not edit by hand.'),
@@ -64,8 +73,6 @@ function buildConfigSchema() {
     return undefined;
   }
 }
-
-export const Config = buildConfigSchema();
 
 const DEFAULT_BASE_URL = 'https://plusvibeapi.ru';
 const DEFAULT_KEY_REF = 'PLUSVIBEAPI_API_KEY';
@@ -76,6 +83,8 @@ const SEARCH_MODES = ['turbo', 'base', 'pro', 'summary'];
 const MAX_BODY_BYTES = 64 * 1024;
 const MODELS_CACHE_MS = 10 * 60 * 1000;
 const DEFAULT_PROVIDER = 'plusvibeapi';
+
+export const Config = buildConfigSchema();
 
 /**
  * Every integration is an OpenAI-compatible chat gateway plus a public (or
