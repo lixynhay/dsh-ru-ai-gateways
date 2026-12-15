@@ -1,0 +1,650 @@
+window.__ModuleLoader__.load({
+  id: '@local/dsh-plusvibeapi',
+  factory(require) {
+    const React = require('react');
+    const h = React.createElement;
+    const { useState, useEffect, useCallback, useMemo } = React;
+    const NS = 'plusvibe';
+    const API = '/plusvibe-api';
+
+    const ru = {
+      nav: 'PlusVibeAPI',
+      subtitle: 'Баланс, расходы, модели и веб-инструменты plusvibeapi.ru в одном месте.',
+      refresh: 'Обновить',
+      refreshing: 'Обновление…',
+      statusOn: 'Ключ подключён',
+      statusOff: 'Нужен ключ',
+      statusChecking: 'Проверка…',
+      keyTitle: 'API-ключ',
+      keyHint: 'Ключ хранится в хранилище учётных данных DSH под именем {ref}. Он используется инструментами плагина и провайдерами веб-поиска; маршрут моделей plusvibeapi читает то же имя.',
+      keyPlaceholder: 'sk-pv-…',
+      keyPlaceholderReplace: 'Новый ключ sk-pv-…',
+      keySave: 'Сохранить',
+      keyReplace: 'Заменить ключ',
+      keyRemove: 'Удалить ключ',
+      keySaving: 'Сохранение…',
+      keySaved: 'Ключ сохранён.',
+      keyRemoved: 'Ключ удалён.',
+      keySource: 'Источник: {source}',
+      sourceStored: 'хранилище DSH',
+      sourceEnvironment: 'переменная окружения',
+      sourceUnknown: 'неизвестно',
+      keyReadOnly: 'Сервис учётных данных недоступен — ключ нельзя изменить из интерфейса.',
+      missingKey: 'Добавьте API-ключ PlusVibeAPI, чтобы увидеть баланс, расходы и модели.',
+      balanceTitle: 'Баланс',
+      balanceCaption: 'Предоплаченный баланс PlusVibeAPI',
+      usageTitle: 'Последние операции',
+      usageTotal: 'Всего записей: {total}',
+      usageEmpty: 'Операций пока нет.',
+      usageDate: 'Дата',
+      usageModel: 'Модель',
+      usageTokens: 'Токены',
+      usageCost: 'Стоимость',
+      usageError: 'Не удалось загрузить операции',
+      modelsTitle: 'Модели и цены',
+      modelsCount: 'Доступно моделей: {total}',
+      modelsFilter: 'Фильтр по названию или id…',
+      modelsEmpty: 'Ничего не найдено.',
+      modelsShown: 'Показано {shown} из {total}',
+      modelsError: 'Не удалось загрузить модели',
+      modelContext: 'Контекст',
+      modelInput: 'Вход, ₽/1M',
+      modelOutput: 'Выход, ₽/1M',
+      modelsHint: 'Цены из /v1/models; каналы и их цены — из /v1/pricing, ₽ за 1M токенов.',
+      pricingError: 'Не удалось загрузить каналы',
+      dshStale: 'Записи в маршруте DSH больше не найдены в PlusVibe: {names}. Удалите их из конфигурации DSH.',
+      dshColumn: 'DSH',
+      modelAdd: 'Добавить',
+      modelAddClose: 'Скрыть',
+      channelsTitle: 'Каналы модели {name}',
+      channelDefault: 'по умолчанию',
+      channelDefaultName: 'основной',
+      channelPrices: 'Вход {input} / 1M · выход {output} / 1M',
+      channelAdd: 'Добавить',
+      channelAdding: 'Добавление…',
+      channelAlready: 'Уже в DSH',
+      channelNoData: 'Для этой модели нет данных о каналах.',
+      channelsHint: 'addressAs канала становится id модели в DSH; цена — за 1M токенов.',
+      dshReadOnly: 'Редактор конфигурации DSH недоступен — добавлять модели нельзя.',
+      modelAdded: 'Добавлено в DSH: {name}. Модель доступна в выборе без перезапуска.',
+      modelAlready: 'Уже есть в DSH: {name}.',
+      searchTitle: 'Проверка веб-поиска',
+      searchHint: 'Платный запрос к /v1/search; turbo — самый дешёвый режим.',
+      searchPlaceholder: 'Что найти?',
+      searchRun: 'Найти',
+      searchRunning: 'Поиск…',
+      searchCost: 'Стоимость запроса: {cost}',
+      searchAnswer: 'Ответ',
+      searchSources: 'Источники',
+      searchNoResults: 'Ничего не найдено.',
+      searchError: 'Ошибка поиска',
+      errorLoad: 'Не удалось загрузить данные PlusVibeAPI',
+      retry: 'Повторить',
+      footer: 'Веб-поиск и загрузка страниц также доступны как провайдеры «PlusVibeAPI» в настройках веб-инструментов. Документация: plusvibeapi.ru/docs',
+    };
+
+    const en = {
+      nav: 'PlusVibeAPI',
+      subtitle: 'Balance, spending, models and web tools of plusvibeapi.ru in one place.',
+      refresh: 'Refresh',
+      refreshing: 'Refreshing…',
+      statusOn: 'Key connected',
+      statusOff: 'Key required',
+      statusChecking: 'Checking…',
+      keyTitle: 'API key',
+      keyHint: 'The key is stored in the DSH credential store under {ref}. Plugin tools and web providers use it; the plusvibeapi model route reads the same name.',
+      keyPlaceholder: 'sk-pv-…',
+      keyPlaceholderReplace: 'New key sk-pv-…',
+      keySave: 'Save',
+      keyReplace: 'Replace key',
+      keyRemove: 'Remove key',
+      keySaving: 'Saving…',
+      keySaved: 'Key saved.',
+      keyRemoved: 'Key removed.',
+      keySource: 'Source: {source}',
+      sourceStored: 'DSH credential store',
+      sourceEnvironment: 'environment variable',
+      sourceUnknown: 'unknown',
+      keyReadOnly: 'The credential service is unavailable — the key cannot be changed here.',
+      missingKey: 'Add a PlusVibeAPI API key to see balance, spending and models.',
+      balanceTitle: 'Balance',
+      balanceCaption: 'PlusVibeAPI prepaid balance',
+      usageTitle: 'Recent operations',
+      usageTotal: 'Records total: {total}',
+      usageEmpty: 'No operations yet.',
+      usageDate: 'Date',
+      usageModel: 'Model',
+      usageTokens: 'Tokens',
+      usageCost: 'Cost',
+      usageError: 'Could not load operations',
+      modelsTitle: 'Models and prices',
+      modelsCount: 'Models available: {total}',
+      modelsFilter: 'Filter by name or id…',
+      modelsEmpty: 'Nothing found.',
+      modelsShown: 'Showing {shown} of {total}',
+      modelsError: 'Could not load models',
+      modelContext: 'Context',
+      modelInput: 'Input, ₽/1M',
+      modelOutput: 'Output, ₽/1M',
+      modelsHint: 'Prices from /v1/models; channels and their prices from /v1/pricing, RUB per 1M tokens.',
+      pricingError: 'Could not load channels',
+      dshStale: 'DSH route entries no longer found in PlusVibe: {names}. Remove them from the DSH config.',
+      dshColumn: 'DSH',
+      modelAdd: 'Add',
+      modelAddClose: 'Hide',
+      channelsTitle: 'Channels of {name}',
+      channelDefault: 'default',
+      channelDefaultName: 'main',
+      channelPrices: 'Input {input} / 1M · output {output} / 1M',
+      channelAdd: 'Add',
+      channelAdding: 'Adding…',
+      channelAlready: 'Already in DSH',
+      channelNoData: 'No channel data for this model.',
+      channelsHint: 'The channel addressAs becomes the DSH model id; prices are per 1M tokens.',
+      dshReadOnly: 'The DSH config editor is unavailable — models cannot be added.',
+      modelAdded: 'Added to DSH: {name}. Selectable without a restart.',
+      modelAlready: 'Already in DSH: {name}.',
+      searchTitle: 'Web search test',
+      searchHint: 'A paid /v1/search request; turbo is the cheapest mode.',
+      searchPlaceholder: 'What to find?',
+      searchRun: 'Search',
+      searchRunning: 'Searching…',
+      searchCost: 'Request cost: {cost}',
+      searchAnswer: 'Answer',
+      searchSources: 'Sources',
+      searchNoResults: 'Nothing found.',
+      searchError: 'Search failed',
+      errorLoad: 'Could not load PlusVibeAPI data',
+      retry: 'Retry',
+      footer: 'Web search and page fetching are also available as “PlusVibeAPI” providers in the web tools settings. Docs: plusvibeapi.ru/docs',
+    };
+
+    const S = {
+      page: { maxWidth: 840, margin: '0 auto', padding: '4px 0 36px', display: 'flex', flexDirection: 'column', gap: 14, color: 'var(--dsw-alias-label-primary)', fontSize: 13, lineHeight: 1.5 },
+      header: { display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' },
+      h1: { margin: 0, fontSize: 20, fontWeight: 600, letterSpacing: '-0.01em' },
+      sub: { margin: '4px 0 0', color: 'var(--dsw-alias-label-secondary)' },
+      card: {
+        background: 'var(--dsw-alias-settings-card-fill, var(--dsw-alias-bg-layer-1))',
+        border: '1px solid var(--dsw-alias-settings-card-stroke, var(--dsw-alias-border-l1))',
+        borderRadius: 'var(--dsw-radius-lg, 12px)',
+        padding: '16px 18px',
+        display: 'flex', flexDirection: 'column', gap: 10,
+      },
+      cardHead: { display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap' },
+      h2: { margin: 0, fontSize: 14, fontWeight: 600 },
+      hint: { margin: 0, color: 'var(--dsw-alias-label-secondary)', fontSize: 12.5 },
+      muted: { color: 'var(--dsw-alias-label-tertiary, var(--dsw-alias-label-secondary))', fontSize: 12 },
+      err: { margin: 0, color: 'var(--dsw-alias-state-error-primary)', fontSize: 12.5, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' },
+      ok: { margin: 0, color: 'var(--dsw-alias-state-success-primary)', fontSize: 12.5 },
+      input: {
+        boxSizing: 'border-box', flex: 1, minWidth: 200,
+        background: 'var(--dsw-alias-bg-base)', color: 'var(--dsw-alias-label-primary)',
+        border: '1px solid var(--dsw-alias-border-l2)', borderRadius: 8,
+        padding: '7px 10px', fontSize: 13, outline: 'none', fontFamily: 'inherit',
+      },
+      btn: {
+        appearance: 'none', border: 'none', borderRadius: 8, padding: '7px 14px', fontSize: 13, fontWeight: 600,
+        cursor: 'pointer', whiteSpace: 'nowrap', fontFamily: 'inherit',
+        background: 'var(--dsw-alias-button-primary-fill, var(--dsw-alias-brand-primary))',
+        color: 'var(--dsw-alias-label-primary-foreground, #fff)',
+      },
+      btnGhost: {
+        appearance: 'none', borderRadius: 8, padding: '6px 12px', fontSize: 12.5, fontWeight: 500, cursor: 'pointer',
+        whiteSpace: 'nowrap', fontFamily: 'inherit', background: 'transparent',
+        color: 'var(--dsw-alias-label-primary)', border: '1px solid var(--dsw-alias-border-l2)',
+      },
+      btnDanger: {
+        appearance: 'none', borderRadius: 8, padding: '6px 12px', fontSize: 12.5, fontWeight: 500, cursor: 'pointer',
+        whiteSpace: 'nowrap', fontFamily: 'inherit', background: 'transparent',
+        color: 'var(--dsw-alias-state-error-primary)', border: '1px solid var(--dsw-alias-border-l2)',
+      },
+      row: { display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' },
+      channelRow: { display: 'flex', gap: 10, alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', padding: '8px 10px', border: '1px solid var(--dsw-alias-border-l1)', borderRadius: 8 },
+      pill: (on) => ({
+        display: 'inline-flex', alignItems: 'center', gap: 6, padding: '3px 10px', borderRadius: 999, fontSize: 12, fontWeight: 600, whiteSpace: 'nowrap',
+        background: on ? 'var(--dsw-alias-state-success-tertiary)' : 'var(--dsw-alias-state-warn-tertiary)',
+        color: on ? 'var(--dsw-alias-state-success-primary)' : 'var(--dsw-alias-state-warn-primary)',
+      }),
+      tableWrap: { overflowX: 'auto' },
+      table: { width: '100%', borderCollapse: 'collapse', fontSize: 12.5 },
+      th: { textAlign: 'left', fontWeight: 500, color: 'var(--dsw-alias-label-secondary)', padding: '4px 8px 6px 0', borderBottom: '1px solid var(--dsw-alias-border-l1)', whiteSpace: 'nowrap' },
+      thNum: { textAlign: 'right', fontWeight: 500, color: 'var(--dsw-alias-label-secondary)', padding: '4px 0 6px 8px', borderBottom: '1px solid var(--dsw-alias-border-l1)', whiteSpace: 'nowrap' },
+      td: { padding: '6px 8px 6px 0', borderBottom: '1px solid var(--dsw-alias-border-l1)', verticalAlign: 'top' },
+      tdNum: { padding: '6px 0 6px 8px', borderBottom: '1px solid var(--dsw-alias-border-l1)', textAlign: 'right', whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' },
+      link: { color: 'var(--dsw-alias-link)', textDecoration: 'none', overflowWrap: 'anywhere' },
+      code: { fontSize: 12, padding: '2px 6px', borderRadius: 6, background: 'var(--dsw-alias-bg-layer-2, var(--dsw-alias-bg-base))' },
+    };
+
+    const isNum = (v) => typeof v === 'number' && isFinite(v);
+    const fmtNum = (v, digits) => (isNum(v) ? v.toLocaleString('ru-RU', { minimumFractionDigits: digits, maximumFractionDigits: digits }) : '—');
+    const fmtRub = (v, digits) => (isNum(v) ? fmtNum(v, digits ?? 2) + ' ₽' : '—');
+    const fmtTokens = (v) => (isNum(v) ? Math.round(v).toLocaleString('ru-RU') : '—');
+    const fmtContext = (v) => {
+      if (!isNum(v) || v <= 0) return '—';
+      if (v >= 1e6) return (Math.round((v / 1e6) * 10) / 10).toLocaleString('ru-RU') + 'M';
+      return Math.round(v / 1000) + 'K';
+    };
+    const fmtPrice = (v) => (isNum(v) ? v.toLocaleString('ru-RU', { maximumFractionDigits: 2 }) : '—');
+    const fmtDate = (v) => {
+      if (v === null || v === undefined || v === '') return '—';
+      const d = new Date(v);
+      if (Number.isNaN(d.getTime())) return String(v);
+      return d.toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+    };
+
+    function Panel(props) {
+      const t = props.t;
+      const [state, setState] = useState({ phase: 'loading', data: null, error: null });
+      const [keyInput, setKeyInput] = useState('');
+      const [busy, setBusy] = useState(false);
+      const [notice, setNotice] = useState(null);
+      const [filter, setFilter] = useState('');
+      const [expanded, setExpanded] = useState(null);
+      const [adding, setAdding] = useState(null);
+      const [modelNotice, setModelNotice] = useState(null);
+      const [query, setQuery] = useState('');
+      const [mode, setMode] = useState('turbo');
+      const [search, setSearch] = useState({ phase: 'idle' });
+
+      const load = useCallback(async (force) => {
+        setState((s) => ({ ...s, phase: 'loading' }));
+        try {
+          const res = await fetch(API + '/overview' + (force === true ? '?refresh=1' : ''), { cache: 'no-store', credentials: 'same-origin' });
+          const data = await res.json().catch(() => null);
+          if (!res.ok || !data || data.error) throw new Error(data?.error || 'HTTP ' + res.status);
+          setState({ phase: 'ready', data, error: null });
+        } catch (error) {
+          setState((s) => ({ ...s, phase: 'error', error: String(error?.message || error) }));
+        }
+      }, []);
+
+      useEffect(() => { load(); }, [load]);
+
+      async function saveKey() {
+        const value = keyInput.trim();
+        if (value === '' || busy) return;
+        setBusy(true);
+        setNotice(null);
+        try {
+          const res = await fetch(API + '/key', {
+            method: 'POST', credentials: 'same-origin',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({ value }),
+          });
+          const data = await res.json().catch(() => null);
+          if (!res.ok || !data?.ok) throw new Error(data?.error || 'HTTP ' + res.status);
+          setKeyInput('');
+          setNotice({ kind: 'ok', text: t('keySaved') });
+          await load();
+        } catch (error) {
+          setNotice({ kind: 'err', text: String(error?.message || error) });
+        } finally {
+          setBusy(false);
+        }
+      }
+
+      async function removeKey() {
+        if (busy) return;
+        setBusy(true);
+        setNotice(null);
+        try {
+          const res = await fetch(API + '/key', { method: 'DELETE', credentials: 'same-origin' });
+          const data = await res.json().catch(() => null);
+          if (!res.ok || !data?.ok) throw new Error(data?.error || 'HTTP ' + res.status);
+          setNotice({ kind: 'ok', text: t('keyRemoved') });
+          setSearch({ phase: 'idle' });
+          await load();
+        } catch (error) {
+          setNotice({ kind: 'err', text: String(error?.message || error) });
+        } finally {
+          setBusy(false);
+        }
+      }
+
+      async function runSearch() {
+        const q = query.trim();
+        if (q === '' || search.phase === 'loading') return;
+        setSearch({ phase: 'loading' });
+        try {
+          const res = await fetch(API + '/search', {
+            method: 'POST', credentials: 'same-origin',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({ query: q, mode }),
+          });
+          const data = await res.json().catch(() => null);
+          if (!data) throw new Error('HTTP ' + res.status);
+          if (!data.ok) { setSearch({ phase: 'error', error: data.error || 'Error' }); return; }
+          setSearch({ phase: 'done', data: data.data, mode: data.mode });
+        } catch (error) {
+          setSearch({ phase: 'error', error: String(error?.message || error) });
+        }
+      }
+
+      async function addModel(model, variant) {
+        if (adding) return;
+        setAdding(variant.model);
+        setModelNotice(null);
+        try {
+          const res = await fetch(API + '/models', {
+            method: 'POST', credentials: 'same-origin',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({ model: model.id, channel: variant.model }),
+          });
+          const body = await res.json().catch(() => null);
+          if (!res.ok || !body?.ok) throw new Error(body?.error || 'HTTP ' + res.status);
+          setModelNotice({ kind: 'ok', text: t(body.already ? 'modelAlready' : 'modelAdded', { name: body.model?.name || variant.model }) });
+          await load();
+        } catch (error) {
+          setModelNotice({ kind: 'err', text: String(error?.message || error) });
+        } finally {
+          setAdding(null);
+        }
+      }
+
+      const data = state.data;
+      const key = data?.key;
+      const configured = !!key?.configured;
+      const loading = state.phase === 'loading';
+
+      const models = useMemo(() => (Array.isArray(data?.models) ? data.models : []), [data]);
+      const filteredModels = useMemo(() => {
+        const needle = filter.trim().toLowerCase();
+        if (needle === '') return models;
+        return models.filter((m) => String(m.id).toLowerCase().includes(needle) || String(m.name).toLowerCase().includes(needle));
+      }, [models, filter]);
+      const shownModels = filteredModels.slice(0, filter.trim() === '' ? 12 : 40);
+      const dsh = data?.dsh || { canEdit: false, models: [] };
+      const dshIds = useMemo(() => new Set((Array.isArray(dsh.models) ? dsh.models : []).map((m) => m.id)), [data]);
+      const staleDsh = (Array.isArray(dsh.models) ? dsh.models : []).filter((m) => m.stale);
+      const pricingByModel = useMemo(() => {
+        const map = new Map();
+        for (const entry of Array.isArray(data?.pricing) ? data.pricing : []) {
+          if (entry && typeof entry.model === 'string') map.set(entry.model, Array.isArray(entry.variants) ? entry.variants : []);
+        }
+        return map;
+      }, [data]);
+      const channelLabel = (v) => {
+        if (typeof v.provider_alias === 'string' && v.provider_alias !== '') return v.provider_alias;
+        const idx = String(v.model).lastIndexOf(':');
+        return idx >= 0 ? String(v.model).slice(idx + 1) : t('channelDefaultName');
+      };
+
+      const sourceLabel = (source) => {
+        if (source === 'stored' || source === 'store' || source === 'credentials') return t('sourceStored');
+        if (source === 'environment' || source === 'env') return t('sourceEnvironment');
+        return source ? String(source) : t('sourceUnknown');
+      };
+
+      const pill = state.phase === 'loading' && data === null
+        ? h('span', { style: S.pill(true) }, t('statusChecking'))
+        : h('span', { style: S.pill(configured) }, configured ? t('statusOn') : t('statusOff'));
+
+      return h('div', { style: S.page },
+        h('div', { style: S.header },
+          h('div', null,
+            h('h1', { style: S.h1 }, 'PlusVibeAPI'),
+            h('p', { style: S.sub }, t('subtitle')),
+          ),
+          h('div', { style: { display: 'flex', alignItems: 'center', gap: 8 } },
+            pill,
+            h('button', { type: 'button', style: { ...S.btnGhost, opacity: loading ? 0.6 : 1 }, disabled: loading, onClick: () => load(true) }, loading ? t('refreshing') : t('refresh')),
+          ),
+        ),
+
+        state.phase === 'error'
+          ? h('div', { style: S.card },
+              h('p', { style: S.err }, t('errorLoad') + ': ' + state.error),
+              h('div', { style: S.row }, h('button', { type: 'button', style: S.btnGhost, onClick: () => load() }, t('retry'))),
+            )
+          : null,
+
+        h('section', { style: S.card },
+          h('div', { style: S.cardHead },
+            h('h2', { style: S.h2 }, t('keyTitle')),
+            key?.masked ? h('code', { style: S.code }, key.masked) : null,
+          ),
+          h('p', { style: S.hint }, t('keyHint', { ref: key?.ref || 'PLUSVIBEAPI_API_KEY' })),
+          configured
+            ? h('div', { style: S.row },
+                h('span', { style: S.muted }, t('keySource', { source: sourceLabel(key.source) })),
+                key.canEdit === false ? h('span', { style: S.muted }, t('keyReadOnly')) : null,
+              )
+            : null,
+          key && key.canEdit === false
+            ? null
+            : h('div', { style: S.row },
+                h('input', {
+                  style: S.input, type: 'password', autoComplete: 'off', spellCheck: false,
+                  placeholder: configured ? t('keyPlaceholderReplace') : t('keyPlaceholder'),
+                  value: keyInput, disabled: busy,
+                  onChange: (event) => setKeyInput(event.target.value),
+                  onKeyDown: (event) => { if (event.key === 'Enter') saveKey(); },
+                }),
+                h('button', { type: 'button', style: { ...S.btn, opacity: busy || keyInput.trim() === '' ? 0.5 : 1 }, disabled: busy || keyInput.trim() === '', onClick: saveKey }, busy ? t('keySaving') : configured ? t('keyReplace') : t('keySave')),
+                configured
+                  ? h('button', { type: 'button', style: { ...S.btnDanger, opacity: busy ? 0.5 : 1 }, disabled: busy, onClick: removeKey }, t('keyRemove'))
+                  : null,
+              ),
+          notice ? h('p', { style: notice.kind === 'ok' ? S.ok : S.err }, notice.text) : null,
+        ),
+
+        data !== null && !configured
+          ? h('div', { style: S.card }, h('p', { style: S.hint }, t('missingKey')))
+          : null,
+
+        configured && data?.balance
+          ? h('section', { style: S.card },
+              h('h2', { style: S.h2 }, t('balanceTitle')),
+              h('div', { style: { fontSize: 28, fontWeight: 700, letterSpacing: '-0.02em', fontVariantNumeric: 'tabular-nums' } }, fmtRub(data.balance.balance_rub)),
+              h('p', { style: S.hint }, t('balanceCaption')),
+            )
+          : null,
+        configured && data?.balanceError
+          ? h('div', { style: S.card }, h('p', { style: S.err }, data.balanceError))
+          : null,
+
+        configured
+          ? h('section', { style: S.card },
+              h('div', { style: S.cardHead },
+                h('h2', { style: S.h2 }, t('usageTitle')),
+                data?.usage ? h('span', { style: S.muted }, t('usageTotal', { total: data.usage.total })) : null,
+              ),
+              data?.usageError ? h('p', { style: S.err }, t('usageError') + ': ' + data.usageError) : null,
+              data?.usage && data.usage.data.length === 0 ? h('p', { style: S.hint }, t('usageEmpty')) : null,
+              data?.usage && data.usage.data.length > 0
+                ? h('div', { style: S.tableWrap },
+                    h('table', { style: S.table },
+                      h('thead', null, h('tr', null,
+                        h('th', { style: S.th }, t('usageDate')),
+                        h('th', { style: S.th }, t('usageModel')),
+                        h('th', { style: S.thNum }, t('usageTokens')),
+                        h('th', { style: S.thNum }, t('usageCost')),
+                      )),
+                      h('tbody', null, data.usage.data.map((r) => h('tr', { key: r.id },
+                        h('td', { style: { ...S.td, whiteSpace: 'nowrap' } }, fmtDate(r.created_at)),
+                        h('td', { style: { ...S.td, overflowWrap: 'anywhere' } }, r.model),
+                        h('td', { style: S.tdNum }, fmtTokens(r.total_tokens)),
+                        h('td', { style: S.tdNum }, fmtRub(r.cost_rub, 4)),
+                      ))),
+                    ),
+                  )
+                : null,
+            )
+          : null,
+
+        configured
+          ? h('section', { style: S.card },
+              h('div', { style: S.cardHead },
+                h('h2', { style: S.h2 }, t('modelsTitle')),
+                models.length > 0 ? h('span', { style: S.muted }, t('modelsCount', { total: models.length })) : null,
+              ),
+              data?.modelsError ? h('p', { style: S.err }, t('modelsError') + ': ' + data.modelsError) : null,
+              data?.pricingError ? h('p', { style: S.err }, t('pricingError') + ': ' + data.pricingError) : null,
+              staleDsh.length > 0 ? h('p', { style: S.err }, t('dshStale', { names: staleDsh.map((m) => m.id).join(', ') })) : null,
+              models.length > 0
+                ? h('div', { style: S.row },
+                    h('input', {
+                      style: S.input, type: 'search', placeholder: t('modelsFilter'), value: filter,
+                      onChange: (event) => setFilter(event.target.value),
+                    }),
+                    h('span', { style: S.muted }, t('modelsShown', { shown: shownModels.length, total: filteredModels.length })),
+                  )
+                : null,
+              modelNotice ? h('p', { role: 'status', style: modelNotice.kind === 'ok' ? S.ok : S.err }, modelNotice.text) : null,
+              models.length > 0 && shownModels.length === 0 ? h('p', { style: S.hint }, t('modelsEmpty')) : null,
+              shownModels.length > 0
+                ? h('div', { style: S.tableWrap },
+                    h('table', { style: S.table },
+                      h('thead', null, h('tr', null,
+                        h('th', { style: S.th }, t('usageModel')),
+                        h('th', { style: S.thNum }, t('modelContext')),
+                        h('th', { style: S.thNum }, t('modelInput')),
+                        h('th', { style: S.thNum }, t('modelOutput')),
+                        h('th', { style: S.thNum }, t('dshColumn')),
+                      )),
+                      h('tbody', null, shownModels.map((m) => {
+                        const isOpen = expanded === m.id;
+                        const variants = pricingByModel.get(m.id) || [];
+                        return h(React.Fragment, { key: m.id },
+                          h('tr', null,
+                            h('td', { style: S.td },
+                              h('div', { style: { fontWeight: 500 } }, m.name),
+                              m.name !== m.id ? h('div', { style: S.muted }, m.id) : null,
+                            ),
+                            h('td', { style: S.tdNum }, fmtContext(m.context)),
+                            h('td', { style: S.tdNum }, fmtPrice(m.input_per_1m)),
+                            h('td', { style: S.tdNum }, fmtPrice(m.output_per_1m)),
+                            h('td', { style: S.tdNum },
+                              m.type === 'chat'
+                                ? h('button', {
+                                    type: 'button', 'aria-expanded': isOpen,
+                                    style: { ...S.btnGhost, padding: '4px 10px', fontSize: 12 },
+                                    onClick: () => { setExpanded(isOpen ? null : m.id); setModelNotice(null); },
+                                  }, isOpen ? t('modelAddClose') : t('modelAdd'))
+                                : h('span', { style: S.muted }, '—'),
+                            ),
+                          ),
+                          isOpen
+                            ? h('tr', null,
+                                h('td', { colSpan: 5, style: { ...S.td, paddingTop: 10, paddingBottom: 12 } },
+                                  h('div', { style: { display: 'flex', flexDirection: 'column', gap: 8 } },
+                                    h('div', { style: S.muted }, t('channelsTitle', { name: m.name })),
+                                    variants.length === 0 ? h('p', { style: S.hint }, t('channelNoData')) : null,
+                                    variants.map((v) => {
+                                      const added = dshIds.has(v.model);
+                                      const busyNow = adding === v.model;
+                                      return h('div', { key: v.model, style: S.channelRow },
+                                        h('div', { style: { display: 'flex', flexDirection: 'column', gap: 2, minWidth: 200, flex: 1 } },
+                                          h('div', null,
+                                            h('span', { style: { fontWeight: 600 } }, channelLabel(v)),
+                                            v.is_default ? h('span', { style: S.muted }, ' · ' + t('channelDefault')) : null,
+                                          ),
+                                          h('div', { style: S.muted }, t('channelPrices', { input: fmtRub(v.input_rub, 2), output: fmtRub(v.output_rub, 2) })),
+                                        ),
+                                        added
+                                          ? h('span', { style: S.ok }, t('channelAlready'))
+                                          : h('button', {
+                                              type: 'button',
+                                              disabled: !dsh.canEdit || !!adding,
+                                              style: { ...S.btn, padding: '5px 12px', fontSize: 12.5, opacity: !dsh.canEdit || !!adding ? 0.5 : 1 },
+                                              onClick: () => addModel(m, v),
+                                            }, busyNow ? t('channelAdding') : t('channelAdd')),
+                                      );
+                                    }),
+                                    dsh.canEdit ? null : h('p', { style: S.hint }, t('dshReadOnly') + (dsh.reason ? ' ' + dsh.reason : '')),
+                                    h('p', { style: S.hint }, t('channelsHint')),
+                                  ),
+                                ),
+                              )
+                            : null,
+                        );
+                      })),
+                    ),
+                  )
+                : null,
+              models.length > 0 ? h('p', { style: S.hint }, t('modelsHint')) : null,
+            )
+          : null,
+
+        configured
+          ? h('section', { style: S.card },
+              h('h2', { style: S.h2 }, t('searchTitle')),
+              h('p', { style: S.hint }, t('searchHint')),
+              h('div', { style: S.row },
+                h('input', {
+                  style: S.input, type: 'search', placeholder: t('searchPlaceholder'), value: query,
+                  onChange: (event) => setQuery(event.target.value),
+                  onKeyDown: (event) => { if (event.key === 'Enter') runSearch(); },
+                }),
+                h('select', {
+                  style: { ...S.input, flex: '0 0 auto', minWidth: 110, width: 'auto' }, value: mode,
+                  onChange: (event) => setMode(event.target.value),
+                }, ['turbo', 'base', 'pro', 'summary'].map((m) => h('option', { key: m, value: m }, m))),
+                h('button', { type: 'button', style: { ...S.btn, opacity: query.trim() === '' || search.phase === 'loading' ? 0.5 : 1 }, disabled: query.trim() === '' || search.phase === 'loading', onClick: runSearch }, search.phase === 'loading' ? t('searchRunning') : t('searchRun')),
+              ),
+              search.phase === 'error' ? h('p', { style: S.err }, t('searchError') + ': ' + search.error) : null,
+              search.phase === 'done'
+                ? h('div', { style: { display: 'flex', flexDirection: 'column', gap: 8 } },
+                    isNum(search.data?.cost_rub) ? h('p', { style: S.muted }, t('searchCost', { cost: fmtRub(search.data.cost_rub, 4) })) : null,
+                    typeof search.data?.answer === 'string' && search.data.answer !== ''
+                      ? h('div', null,
+                          h('div', { style: { ...S.muted, marginBottom: 4 } }, t('searchAnswer')),
+                          h('div', { style: { whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' } }, search.data.answer),
+                        )
+                      : null,
+                    search.data?.results && search.data.results.length > 0
+                      ? h('div', null,
+                          h('div', { style: { ...S.muted, marginBottom: 4 } }, t('searchSources')),
+                          h('ol', { style: { margin: 0, paddingLeft: 20, display: 'flex', flexDirection: 'column', gap: 6 } },
+                            search.data.results.map((r, i) => h('li', { key: i },
+                              h('a', { href: r.url, target: '_blank', rel: 'noreferrer noopener', style: S.link }, r.title || r.url),
+                              r.snippet ? h('div', { style: S.muted }, r.snippet) : null,
+                            )),
+                          ),
+                        )
+                      : null,
+                    search.data?.results && search.data.results.length === 0 && !search.data?.answer
+                      ? h('p', { style: S.hint }, t('searchNoResults'))
+                      : null,
+                  )
+                : null,
+            )
+          : null,
+
+        h('p', { style: S.hint }, t('footer')),
+      );
+    }
+
+    function NavIcon(props) {
+      const size = props?.size ?? 16;
+      return h('svg', { width: size, height: size, viewBox: '0 0 24 24', fill: 'none', 'aria-hidden': true, style: { display: 'block' } },
+        h('rect', { x: 2, y: 2, width: 20, height: 20, rx: 6, fill: 'var(--dsw-alias-brand-primary, #4f7cff)' }),
+        h('path', { d: 'M13.2 5.5 7.5 13h4l-.7 5.5L16.5 11h-4l.7-5.5Z', fill: '#fff' }),
+      );
+    }
+
+    return {
+      inject: ['slots', 'locale'],
+      apply(ctx) {
+        ctx.effect(() => ctx.locale.register(NS, { ru, en }), 'plusvibe: dictionaries');
+        const t = ctx.locale.bind(NS);
+
+        ctx.slots.inject('settings.section.icon', () => ctx.slots.register({
+          name: 'settings.section.icon',
+          id: NS,
+          order: 45,
+        }, NavIcon));
+
+        ctx.slots.inject('settings.section', () => ctx.slots.register({
+          name: 'settings.section',
+          id: NS,
+          order: 45,
+          label: () => t('nav'),
+          locale: NS,
+          inject: () => ({ t }),
+        }, (owner = {}) => h(Panel, { t: owner.t || t })));
+      },
+    };
+  },
+});

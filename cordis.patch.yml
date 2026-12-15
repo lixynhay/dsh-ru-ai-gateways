@@ -1,0 +1,3 @@
+- insert:
+    - id: plusvibe
+      name: '@local/dsh-plusvibeapi'

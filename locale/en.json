@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "PlusVibeAPI",
+    "description": "Deep integration with plusvibeapi.ru: API tools, PlusVibeAPI web search and extract providers, and a settings dashboard with balance, spending and model prices.",
+    "detail": "docs/DETAIL.md"
+  }
+}

@@ -1,0 +1,428 @@
+// Offline + live smoke tests for the host half. Run: node --test test/plugin.test.mjs
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { Readable } from 'node:stream';
+import { apply } from '../index.js';
+
+/** Optional key for live read-only calls; never printed. Live tests are skipped when unset. */
+const LIVE_KEY = process.env.PLUSVIBEAPI_LIVE_KEY || '';
+
+function makeHarness(initialKey, options = {}) {
+  let key = initialKey;
+  const tools = new Map();
+  const searchProviders = [];
+  const fetchProviders = [];
+  const routes = [];
+  const calls = { set: [], unset: [] };
+  const credentials = {
+    async resolve(ref) { return ref === 'PLUSVIBEAPI_API_KEY' && key ? { value: key, source: 'stored' } : undefined; },
+    async describe(ref) {
+      return { configured: ref === 'PLUSVIBEAPI_API_KEY' && !!key, source: 'stored', writable: true, masked: key ? 'sk-pv…' + key.slice(-4) : undefined };
+    },
+    async set(ref, value) { calls.set.push([ref, value]); if (ref === 'PLUSVIBEAPI_API_KEY') key = value; },
+    async unset(ref) { calls.unset.push(ref); if (ref === 'PLUSVIBEAPI_API_KEY') key = undefined; },
+  };
+  const ctx = {
+    tools: { register(tool) { tools.set(tool.name, tool); return () => tools.delete(tool.name); } },
+    web: {
+      registerSearchProvider(p) { searchProviders.push(p); return () => searchProviders.splice(searchProviders.indexOf(p), 1); },
+      registerFetchProvider(p) { fetchProviders.push(p); return () => fetchProviders.splice(fetchProviders.indexOf(p), 1); },
+    },
+    webServer: { register(route) { routes.push(route); return () => routes.splice(routes.indexOf(route), 1); } },
+    get(name) {
+      if (name === 'credentials') return credentials;
+      if (name === 'configEditor') return options.editor;
+      return undefined;
+    },
+    effect(fn) { return fn(); },
+    inject(deps, callback) { callback(ctx); },
+  };
+  apply(ctx, {});
+  return { tools, searchProviders, fetchProviders, routes, calls, credentials };
+}
+
+function invoke(route, method, url, body) {
+  const req = Readable.from(body === undefined ? [] : [Buffer.from(JSON.stringify(body))]);
+  req.method = method;
+  req.url = url;
+  req.headers = {};
+  return new Promise((resolve, reject) => {
+    const chunks = [];
+    const res = {
+      headersSent: false,
+      writeHead(status, headers) { this.status = status; this.headers = headers; this.headersSent = true; },
+      end(chunk) {
+        if (chunk) chunks.push(Buffer.from(chunk));
+        try { resolve({ status: this.status, body: JSON.parse(Buffer.concat(chunks).toString('utf8') || 'null') }); }
+        catch (error) { reject(error); }
+      },
+    };
+    Promise.resolve(route.handler(req, res)).catch(reject);
+  });
+}
+
+test('apply registers seven tools, two web providers and the settings route', () => {
+  const { tools, searchProviders, fetchProviders, routes } = makeHarness('sk-test');
+  assert.deepEqual([...tools.keys()].sort(), [
+    'plusvibe_balance', 'plusvibe_extract', 'plusvibe_image', 'plusvibe_models',
+    'plusvibe_pricing', 'plusvibe_search', 'plusvibe_usage',
+  ]);
+  for (const tool of tools.values()) {
+    assert.equal(typeof tool.description, 'string');
+    assert.equal(tool.parameters.type, 'object');
+    assert.equal(typeof tool.execute, 'function');
+    assert.equal(typeof tool.output.render, 'function');
+    assert.deepEqual(tool.output.render({}, { ok: 1 }), [{ type: 'text', text: '{"ok":1}' }]);
+  }
+  assert.equal(searchProviders[0].id, 'plusvibe');
+  assert.equal(fetchProviders[0].id, 'plusvibe');
+  assert.equal(searchProviders[0].available(), true);
+  assert.equal(routes[0].kind, 'prefix');
+  assert.equal(routes[0].path, '/plusvibe-api');
+  assert.equal(routes[0].auth, undefined, 'route keeps the web server default (required) auth');
+  assert.deepEqual(tools.get('plusvibe_search').parameters.required, ['query']);
+  assert.deepEqual(tools.get('plusvibe_extract').parameters.required, ['urls']);
+});
+
+test('missing key: tools throw a clear error, provider reports not ready, route reports unconfigured', async () => {
+  const h = makeHarness(undefined);
+  await assert.rejects(() => h.tools.get('plusvibe_balance').execute({}, {}), /no API key/);
+  assert.equal(await h.searchProviders[0].ready(), false);
+  const res = await invoke(h.routes[0], 'GET', '/plusvibe-api/overview');
+  assert.equal(res.status, 200);
+  assert.equal(res.body.key.configured, false);
+  assert.equal(res.body.balance, undefined);
+});
+
+test('live read-only tools return real data', { skip: !LIVE_KEY }, async () => {
+  const h = makeHarness(LIVE_KEY);
+  const balance = await h.tools.get('plusvibe_balance').execute({}, {});
+  assert.equal(typeof balance.balance_rub, 'number');
+  assert.equal(balance.currency, 'RUB');
+
+  const usage = await h.tools.get('plusvibe_usage').execute({ page: 1, limit: 2 }, {});
+  assert.equal(usage.page, 1);
+  assert.ok(Array.isArray(usage.data));
+  assert.ok(usage.total >= usage.data.length);
+  if (usage.data.length > 0) {
+    assert.equal(typeof usage.data[0].model, 'string');
+    assert.equal(typeof usage.data[0].total_tokens, 'number');
+    assert.equal(typeof usage.data[0].cost_rub, 'number');
+    assert.equal(usage.data[0].cost_detail, undefined, 'verbose cost detail is dropped');
+  }
+
+  const models = await h.tools.get('plusvibe_models').execute({ query: 'deepseek-v4.1-flash-1017', limit: 5 }, {});
+  assert.ok(models.total > 0);
+  assert.ok(models.models.some((m) => m.id === 'deepseek-v4.1-flash-1017'));
+  assert.equal(typeof models.models[0].input_per_1m, 'number');
+
+  const pricing = await h.tools.get('plusvibe_pricing').execute({ model: 'deepseek-v4.1-flash-1017', limit: 2 }, {});
+  assert.equal(pricing.currency, 'RUB');
+  assert.ok(pricing.tools.web_search.modes.turbo.price > 0);
+  assert.ok(pricing.models.length <= 2);
+  assert.ok(Array.isArray(pricing.models[0].variants));
+});
+
+test('invalid key maps to a helpful 401 error', { skip: !LIVE_KEY }, async () => {
+  const h = makeHarness('sk-pv-invalid-key-for-test');
+  await assert.rejects(() => h.tools.get('plusvibe_balance').execute({}, {}), (error) => {
+    assert.equal(error.status, 401);
+    assert.match(error.message, /Settings → PlusVibe/);
+    return true;
+  });
+});
+
+test('route: overview, key set/unset (in-memory store), search validation', async () => {
+  const h = makeHarness(undefined);
+  const route = h.routes[0];
+
+  const before = await invoke(route, 'GET', '/plusvibe-api/overview');
+  assert.equal(before.body.key.configured, false);
+
+  const saved = await invoke(route, 'POST', '/plusvibe-api/key', { value: '  sk-test-123  ' });
+  assert.equal(saved.status, 200);
+  assert.equal(saved.body.ok, true);
+  assert.equal(saved.body.key.configured, true);
+  assert.deepEqual(h.calls.set[0], ['PLUSVIBEAPI_API_KEY', 'sk-test-123']);
+
+  const bad = await invoke(route, 'POST', '/plusvibe-api/key', { value: '   ' });
+  assert.equal(bad.status, 400);
+
+  const search = await invoke(route, 'POST', '/plusvibe-api/search', { query: '  ' });
+  assert.equal(search.status, 400);
+
+  const unknown = await invoke(route, 'GET', '/plusvibe-api/nope');
+  assert.equal(unknown.status, 404);
+
+  const removed = await invoke(route, 'DELETE', '/plusvibe-api/key');
+  assert.equal(removed.status, 200);
+  assert.equal(removed.body.key.configured, false);
+  assert.equal(h.calls.unset[0], 'PLUSVIBEAPI_API_KEY');
+});
+
+test('route: overview aggregates balance, usage and models for a live key', { skip: !LIVE_KEY }, async () => {
+  const h = makeHarness(LIVE_KEY);
+  const res = await invoke(h.routes[0], 'GET', '/plusvibe-api/overview');
+  assert.equal(res.status, 200);
+  assert.equal(res.body.key.configured, true);
+  assert.equal(typeof res.body.balance.balance_rub, 'number');
+  assert.equal(typeof res.body.usage.total, 'number');
+  assert.ok(res.body.usage.data.length <= 8);
+  assert.ok(res.body.models.length > 50);
+  assert.equal(typeof res.body.models[0].input_per_1m, 'number');
+  assert.ok(Array.isArray(res.body.pricing) && res.body.pricing.length > 50);
+  assert.equal(res.body.pricingError, undefined);
+  const flash = res.body.pricing.find((p) => p.model === 'deepseek-v4.1-flash-1017');
+  assert.ok(flash && flash.variants.length > 1);
+  assert.ok(flash.variants.some((v) => typeof v.provider_alias === 'string' && v.provider_alias !== ''));
+  assert.equal(typeof res.body.dsh?.canEdit, 'boolean');
+  assert.equal(res.body.balanceError, undefined);
+  assert.equal(res.body.usageError, undefined);
+  assert.equal(res.body.modelsError, undefined);
+});
+
+test('web providers build DSH-shaped requests from PlusVibeAPI payloads', async () => {
+  const h = makeHarness('sk-test');
+  // Stub fetch so no paid call is made; assert the provider mapping only.
+  const realFetch = globalThis.fetch;
+  const seen = [];
+  globalThis.fetch = async (url, init) => {
+    seen.push({ url: String(url), init });
+    const isExtract = String(url).endsWith('/v1/extract');
+    const payload = isExtract
+      ? { object: 'extract.results', results: [{ url: 'https://example.com/', title: 'Example', content: '# Hello' }], failed: [], cost_rub: 0.15 }
+      : { results: [{ title: 'T1', url: 'https://a.test/', snippet: 'S1' }, { title: 'T2', url: 'https://b.test/', snippet: 'S2' }], cost_rub: 0.13 };
+    return new Response(JSON.stringify(payload), { status: 200, headers: { 'content-type': 'application/json' } });
+  };
+  try {
+    const search = await h.searchProviders[0].search({ query: 'hello', maxResults: 2 }, undefined);
+    assert.equal(seen[0].url, 'https://plusvibeapi.ru/v1/search');
+    assert.deepEqual(JSON.parse(seen[0].init.body), { query: 'hello', max_results: 2, mode: 'turbo' });
+    assert.equal(seen[0].init.headers.authorization, 'Bearer sk-test');
+    assert.equal(search.sources.length, 2);
+    assert.equal(search.sources[0].url, 'https://a.test/');
+    assert.equal(search.sources[0].snippet, 'S1');
+    assert.equal(search.truncated, false);
+
+    const fetched = await h.fetchProviders[0].fetch({ url: 'https://example.com/' }, undefined);
+    assert.equal(seen[1].url, 'https://plusvibeapi.ru/v1/extract');
+    assert.deepEqual(JSON.parse(seen[1].init.body), { urls: ['https://example.com/'] });
+    assert.equal(fetched.statusCode, 200);
+    assert.equal(fetched.body.kind, 'text');
+    assert.equal(fetched.body.content, '# Hello');
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+});
+
+test('web search provider maps summary answers and failed extractions', async () => {
+  const h = makeHarness('sk-test');
+  const realFetch = globalThis.fetch;
+  let mode = 'summary';
+  globalThis.fetch = async () => {
+    if (mode === 'summary') {
+      return new Response(JSON.stringify({ object: 'search.summary', answer: 'The answer.', sources: [{ index: 1, url: 'https://x.test/', title: 'X' }], cost_rub: 1.4 }), { status: 200 });
+    }
+    return new Response(JSON.stringify({ object: 'extract.results', results: [], failed: [{ url: 'https://x.test/', error: 'not found', status: 404 }], cost_rub: 0 }), { status: 200 });
+  };
+  try {
+    const search = await h.searchProviders[0].search({ query: 'q' }, undefined);
+    assert.equal(search.content, 'The answer.');
+    assert.equal(search.sources[0].url, 'https://x.test/');
+    assert.equal(search.sources[0].title, 'X');
+
+    mode = 'failed';
+    const fetched = await h.fetchProviders[0].fetch({ url: 'https://x.test/' }, undefined);
+    assert.equal(fetched.statusCode, 404);
+    assert.equal(fetched.body.content, 'not found');
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+});
+
+function makeEditor(initialModels) {
+  const row = {
+    options: {
+      id: 'llm-pi-ai',
+      config: {
+        providers: {
+          openai: {
+            apiKeyEnv: 'OPENAI_API_KEY',
+            models: [{ id: 'gpt-4o', name: 'GPT-4o' }],
+          },
+          plusvibeapi: {
+            apiKeyEnv: 'PLUSVIBEAPI_API_KEY',
+            api: 'openai-completions',
+            baseURL: 'https://plusvibeapi.ru/v1',
+            models: initialModels.map((m) => ({ ...m })),
+          },
+        },
+      },
+    },
+  };
+  const editor = {
+    row,
+    edits: 0,
+    writes: 0,
+    entries: () => [row],
+    async edit(entry, change) {
+      assert.equal(entry, row);
+      editor.edits += 1;
+      const current = structuredClone(entry.options.config);
+      const next = change(current);
+      if (JSON.stringify(next) !== JSON.stringify(entry.options.config)) {
+        entry.options.config = next;
+        editor.writes += 1;
+      }
+    },
+  };
+  return editor;
+}
+
+function stubPlusVibeFetch() {
+  const payloads = {
+    '/v1/models': {
+      object: 'list',
+      data: [
+        { id: 'model-one', display_name: 'Model One', type: 'chat', context_length: 900000, max_output_tokens: 393216 },
+        { id: 'model-embed', display_name: 'Model Embed', type: 'embedding', context_length: 8192 },
+      ],
+    },
+    '/v1/pricing': {
+      data: [
+        {
+          model: 'model-one',
+          variants: [
+            { addressAs: 'model-one', providerAlias: 'main', isDefault: true, inputRub: 2, outputRub: 8, cacheReadRub: 0.5 },
+            { addressAs: 'model-one:cheap', providerAlias: 'cheap', isDefault: false, inputRub: 0.88, outputRub: 4.4, cacheReadRub: 0.09 },
+          ],
+        },
+      ],
+    },
+    '/v1/balance': { balance_rub: 100, currency: 'RUB' },
+    '/v1/generations': { total: 0, data: [], page: 1, limit: 8 },
+  };
+  return async (url) => {
+    const pathname = new URL(String(url)).pathname;
+    const payload = payloads[pathname];
+    if (!payload) return new Response(JSON.stringify({ error: 'unexpected path ' + pathname }), { status: 404 });
+    return new Response(JSON.stringify(payload), { status: 200, headers: { 'content-type': 'application/json' } });
+  };
+}
+
+test('route: POST /models adds the chosen channel to the DSH llm-pi-ai config via configEditor', async () => {
+  const editor = makeEditor([{ id: 'model-one', name: 'Model One', contextWindow: 900000, maxTokens: 393216 }]);
+  const h = makeHarness('sk-test', { editor });
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = stubPlusVibeFetch();
+  try {
+    const added = await invoke(h.routes[0], 'POST', '/plusvibe-api/models', { model: 'model-one', channel: 'model-one:cheap' });
+    assert.equal(added.status, 200);
+    assert.equal(added.body.ok, true);
+    assert.equal(added.body.already, false);
+    assert.deepEqual(added.body.model, { id: 'model-one:cheap', name: 'Model One · cheap', contextWindow: 900000, maxTokens: 393216 });
+    const models = editor.row.options.config.providers.plusvibeapi.models;
+    assert.deepEqual(models.map((m) => m.id), ['model-one', 'model-one:cheap']);
+    assert.equal(editor.writes, 1);
+    assert.deepEqual(added.body.dsh.models.map((m) => m.id), ['model-one', 'model-one:cheap']);
+    assert.equal(added.body.dsh.canEdit, true);
+
+    // Other route settings survive the edit.
+    assert.equal(editor.row.options.config.providers.plusvibeapi.baseURL, 'https://plusvibeapi.ru/v1');
+    assert.equal(editor.row.options.config.providers.plusvibeapi.apiKeyEnv, 'PLUSVIBEAPI_API_KEY');
+    assert.deepEqual(editor.row.options.config.providers.openai.models, [{ id: 'gpt-4o', name: 'GPT-4o' }]);
+    assert.equal(JSON.stringify(editor.row.options.config).includes('sk-test'), false, 'the API key must not reach the profile config');
+
+    const again = await invoke(h.routes[0], 'POST', '/plusvibe-api/models', { model: 'model-one', channel: 'model-one:cheap' });
+    assert.equal(again.status, 200);
+    assert.equal(again.body.already, true);
+    assert.equal(editor.writes, 1, 'duplicate add must not rewrite the config');
+    assert.equal(editor.row.options.config.providers.plusvibeapi.models.length, 2);
+
+    const overview = await invoke(h.routes[0], 'GET', '/plusvibe-api/overview');
+    assert.equal(overview.status, 200);
+    assert.equal(overview.body.pricingError, undefined);
+    const entry = overview.body.pricing.find((p) => p.model === 'model-one');
+    const cheap = entry.variants.find((v) => v.model === 'model-one:cheap');
+    assert.equal(cheap.provider_alias, 'cheap');
+    assert.equal(cheap.input_rub, 0.88);
+    assert.equal(cheap.is_default, false);
+    assert.equal(overview.body.dsh.canEdit, true);
+    assert.deepEqual(overview.body.dsh.models.map((m) => m.id), ['model-one', 'model-one:cheap']);
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+});
+
+test('route: overview caches models and pricing and refresh=1 bypasses the cache', async () => {
+  const base = stubPlusVibeFetch();
+  const hits = { models: 0, pricing: 0 };
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = async (url, init) => {
+    const pathname = new URL(String(url)).pathname;
+    if (pathname === '/v1/models') hits.models += 1;
+    if (pathname === '/v1/pricing') hits.pricing += 1;
+    return base(url, init);
+  };
+  try {
+    const h = makeHarness('sk-test');
+    await invoke(h.routes[0], 'GET', '/plusvibe-api/overview');
+    assert.deepEqual(hits, { models: 1, pricing: 1 });
+
+    await invoke(h.routes[0], 'GET', '/plusvibe-api/overview');
+    assert.deepEqual(hits, { models: 1, pricing: 1 }, 'cached reads must not hit the API');
+
+    await invoke(h.routes[0], 'POST', '/plusvibe-api/key', { value: 'sk-new' });
+    await invoke(h.routes[0], 'GET', '/plusvibe-api/overview');
+    assert.deepEqual(hits, { models: 2, pricing: 2 }, 'a new API key invalidates the cache');
+
+    await invoke(h.routes[0], 'GET', '/plusvibe-api/overview?refresh=1');
+    assert.deepEqual(hits, { models: 3, pricing: 3 }, 'manual refresh bypasses the cache');
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+});
+
+test('route: overview marks DSH entries that PlusVibe no longer offers', async () => {
+  const editor = makeEditor([{ id: 'model-one' }, { id: 'model-one:gone' }]);
+  const h = makeHarness('sk-test', { editor });
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = stubPlusVibeFetch();
+  try {
+    const res = await invoke(h.routes[0], 'GET', '/plusvibe-api/overview');
+    assert.equal(res.status, 200);
+    const models = res.body.dsh.models;
+    assert.equal(models.find((m) => m.id === 'model-one').stale, undefined);
+    assert.equal(models.find((m) => m.id === 'model-one:gone').stale, true);
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+});
+
+test('route: POST /models rejects unknown models, unknown channels, non-chat models and a missing editor', async () => {
+  const editor = makeEditor([]);
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = stubPlusVibeFetch();
+  try {
+    const h = makeHarness('sk-test', { editor });
+    const cases = [
+      [{ model: 'nope', channel: 'nope' }, 400, /Unknown model/],
+      [{ model: 'model-one', channel: 'model-one:nope' }, 400, /Unknown channel/],
+      [{ model: 'model-one' }, 400, /Both model and channel/],
+      [{ model: 'model-embed', channel: 'model-embed' }, 400, /Only chat models/],
+    ];
+    for (const [body, status, pattern] of cases) {
+      const res = await invoke(h.routes[0], 'POST', '/plusvibe-api/models', body);
+      assert.equal(res.status, status, JSON.stringify(body));
+      assert.match(res.body.error, pattern);
+    }
+    assert.equal(editor.edits, 0, 'invalid requests must not touch the config');
+
+    const noEditor = makeHarness('sk-test');
+    const res = await invoke(noEditor.routes[0], 'POST', '/plusvibe-api/models', { model: 'model-one', channel: 'model-one:cheap' });
+    assert.equal(res.status, 503);
+    assert.match(res.body.error, /config editor/);
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+});

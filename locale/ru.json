@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "PlusVibeAPI",
+    "description": "Глубокая интеграция с plusvibeapi.ru: инструменты API, провайдеры веб-поиска и извлечения страниц PlusVibeAPI, панель настроек с балансом, расходами и ценами моделей.",
+    "detail": "docs/DETAIL.md"
+  }
+}
