@@ -372,7 +372,7 @@ async function onboardingStatus(ctx, cfg) {
       break;
     }
   }
-  return { completed, hasAnyKey, needed: !completed || !hasAnyKey };
+  return { completed, hasAnyKey, needed: !completed && !hasAnyKey };
 }
 
 /** Persist the wizard flag in this plugin row through the DSH config editor. */
@@ -1172,7 +1172,7 @@ function createRouteHandler(ctx, cfg, cache, prefix = ROUTE_PREFIX) {
           return sendJson(res, 200, {
             ok: true,
             skipped: true,
-            onboarding: { ...status, completed: true, needed: !status.hasAnyKey },
+            onboarding: { ...status, completed: true, needed: false },
             savedKeys: [],
             addedModels: [],
           });
@@ -1223,7 +1223,7 @@ function createRouteHandler(ctx, cfg, cache, prefix = ROUTE_PREFIX) {
         await setOnboardingCompleted(ctx, true);
         return sendJson(res, 200, {
           ok: true,
-          onboarding: { ...status, completed: true, needed: !status.hasAnyKey },
+          onboarding: { ...status, completed: true, needed: false },
           savedKeys: keyEntries.map(item => item.provider.id),
           addedModels,
           ...(modelErrors.length ? { modelErrors } : {}),

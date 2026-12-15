@@ -782,6 +782,8 @@ test('onboarding: skip closes the wizard and records the flag without keys', asy
   assert.equal(skipped.body.ok, true);
   assert.equal(skipped.body.skipped, true);
   assert.deepEqual(skipped.body.savedKeys, []);
+  assert.equal(skipped.body.onboarding.completed, true);
+  assert.equal(skipped.body.onboarding.needed, false);
   assert.equal(h.calls.set.length, 0);
   assert.equal(editor.ownRow.options.config.onboarding_completed, true);
 });
