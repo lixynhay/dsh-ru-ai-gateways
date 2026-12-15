@@ -33,13 +33,25 @@ The same capabilities are available in the settings dashboard; the tools are cal
 
 ## Installation
 
-Install the bundle from GitHub with the DSH plugin manager. In the Web UI, open **Plugins → Add plugin** and use the Git spec:
+### DSH CLI
+
+Quit DeepSeek Harness, then install the bundle into your DSH profile:
+
+```sh
+dsh plugin --profile desktop add github:lixynhay/dsh-plusvibeapi
+```
+
+Use `web`, `tui`, or your own profile name instead of `desktop` if you use another DSH profile. The command installs the package and adds its bundle to the profile. Start DSH again after it finishes. The plugin has no build step.
+
+### Plugins UI
+
+In the Web UI, open **Plugins → Add plugin** and enter the Git spec:
 
 ```text
 github:lixynhay/dsh-plusvibeapi
 ```
 
-Or ask a DSH agent with the `plugin_manager` tool to install the bundle with that spec. Enable **PlusVibeAPI** after installation, and follow any restart prompt DSH shows. The plugin has no build step.
+You can also ask a DSH agent to install that spec with the `plugin_manager` tool. Follow any restart prompt DSH shows.
 
 To keep an installation on an exact revision, pin a full commit:
 
