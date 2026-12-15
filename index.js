@@ -9,8 +9,63 @@
  * No npm dependencies: only globals (fetch, URL) and the DSH host services.
  */
 
+import { createRequire } from 'node:module';
+import { join } from 'node:path';
+
 export const name = 'ru-ai-gateways';
 export const inject = ['tools'];
+
+/**
+ * Load schemastery from the plugin install, then from the active profile when
+ * the plugin is linked. An unavailable schema leaves the Config export
+ * undefined and DSH still passes the raw row config to `apply`.
+ * @returns The schemastery module, or undefined.
+ */
+function loadSchema() {
+  const resolvers = [];
+  try {
+    resolvers.push(createRequire(import.meta.url));
+  } catch {
+    // Best-effort resolution from the plugin path.
+  }
+  const profileDir = process.env.DSH_PROFILE_DIR;
+  if (typeof profileDir === 'string' && profileDir !== '') {
+    try {
+      resolvers.push(createRequire(join(profileDir, 'package.json')));
+    } catch {
+      // A profile without package.json still runs.
+    }
+  }
+  for (const resolver of resolvers) {
+    try {
+      return resolver('@deepseek-ai/schemastery');
+    } catch {
+      continue;
+    }
+  }
+  return undefined;
+}
+
+/**
+ * Loader-facing config. Only the onboarding completion flag is persisted; it
+ * is written by the wizard through `configEditor`, never by hand.
+ * @returns A schema, or undefined when schemastery is unreachable.
+ */
+function buildConfigSchema() {
+  const Schema = loadSchema();
+  if (Schema === undefined) return undefined;
+  try {
+    return Schema.object({
+      onboarding_completed: Schema.boolean()
+        .default(false)
+        .description('Set by the RU AI Gateways onboarding wizard; do not edit by hand.'),
+    });
+  } catch {
+    return undefined;
+  }
+}
+
+export const Config = buildConfigSchema();
 
 const DEFAULT_BASE_URL = 'https://plusvibeapi.ru';
 const DEFAULT_KEY_REF = 'PLUSVIBEAPI_API_KEY';
@@ -1112,8 +1167,8 @@ function createRouteHandler(ctx, cfg, cache, prefix = ROUTE_PREFIX) {
       if (sub === '/onboarding/complete' && method === 'POST') {
         const body = await readJsonBody(req);
         if (body?.skip === true) {
-          await setOnboardingCompleted(ctx, true);
           const status = await onboardingStatus(ctx, cfg);
+          await setOnboardingCompleted(ctx, true);
           return sendJson(res, 200, {
             ok: true,
             skipped: true,
@@ -1164,8 +1219,8 @@ function createRouteHandler(ctx, cfg, cache, prefix = ROUTE_PREFIX) {
           }
         }
 
-        await setOnboardingCompleted(ctx, true);
         const status = await onboardingStatus(ctx, cfg);
+        await setOnboardingCompleted(ctx, true);
         return sendJson(res, 200, {
           ok: true,
           onboarding: { ...status, completed: true, needed: !status.hasAnyKey },
