@@ -10,6 +10,7 @@ window.__ModuleLoader__.load({
 
     const ru = {
       nav: 'RU AI Gateways',
+      menuLabel: 'ИИ-шлюзы',
       subtitle: 'Шесть API-шлюзов в одной панели: ключи, баланс, каталог, цены и маршруты DSH.',
       providerPick: 'API-шлюз',
       refresh: 'Обновить',
@@ -138,6 +139,7 @@ window.__ModuleLoader__.load({
 
     const en = {
       nav: 'RU AI Gateways',
+      menuLabel: 'AI gateways',
       subtitle: 'Six API gateways in one panel: keys, balances, catalogs, prices and DSH routes.',
       providerPick: 'API gateway',
       refresh: 'Refresh',
@@ -1177,19 +1179,19 @@ window.__ModuleLoader__.load({
           id: NS,
           key: NS,
           order: 50,
-          label: () => t('nav'),
+          label: () => t('menuLabel'),
           locale: NS,
           inject: () => ({ t }),
         }, (owner = {}) => h('span', {
           style: { display: 'inline-flex', alignItems: 'center', gap: 8, minWidth: 0 },
-        }, h(NavIcon, { size: 16 }), h('span', null, owner.t ? owner.t('nav') : t('nav')))));
+        }, h(NavIcon, { size: 16 }), h('span', null, owner.t ? owner.t('menuLabel') : t('menuLabel')))));
 
         ctx.slots.inject('main', () => ctx.slots.register({
           name: 'main',
           id: NS,
           key: NS,
           order: 50,
-          label: () => t('nav'),
+          label: () => t('menuLabel'),
           locale: NS,
           inject: () => ({ t }),
         }, (owner = {}) => h(MainView, { t: owner.t || t })));

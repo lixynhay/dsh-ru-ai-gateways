@@ -37,6 +37,8 @@ test('client half: factory, dictionaries and slot registrations', () => {
   assert.equal(dictionaries.ns, 'ru-ai-gateways');
   assert.deepEqual(Object.keys(dictionaries.value).sort(), ['en', 'ru']);
   assert.deepEqual(Object.keys(dictionaries.value.ru).sort(), Object.keys(dictionaries.value.en).sort());
+  assert.equal(dictionaries.value.ru.menuLabel, 'ИИ-шлюзы');
+  assert.equal(dictionaries.value.en.menuLabel, 'AI gateways');
   assert.deepEqual(registrations.map((r) => r.spec.name), ['settings.section.icon', 'settings.section', 'sidebar.panellist', 'main']);
   assert.equal(registrations[0].spec.id, 'plusvibe');
   assert.equal(registrations[1].spec.id, 'plusvibe');
