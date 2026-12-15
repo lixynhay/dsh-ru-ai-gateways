@@ -1,17 +1,46 @@
 # dsh-plusvibeapi
 
-Unofficial [PlusVibeAPI](https://plusvibeapi.ru/docs) integration for DeepSeek Harness (DSH): an API-key dashboard, model catalog and prices, model tools, paid web search/fetch providers, and one-click channel setup for DSH models.
+Unofficial multi-gateway integration for DeepSeek Harness (DSH): [PlusVibeAPI](https://plusvibeapi.ru/docs), [KodikRouter](https://kodikrouter.ru/docs), [AITunnel](https://aitunnel.ru/docs), [ProxyAPI](https://proxyapi.ru/docs), [Polza.ai](https://polza.ai/docs) and [RouterAI](https://routerai.ru/docs) in one settings dashboard.
 
-> This is a community plugin, not affiliated with PlusVibeAPI or DeepSeek. PlusVibeAPI operations are paid according to [its pricing](https://plusvibeapi.ru/docs); the plugin shows current prices and your balance when it has an API key.
+The plugin shows each provider's models and prices, stores a separate API key per provider, and adds a chosen chat model to DSH in one click. PlusVibeAPI additionally gets an API-key dashboard, usage history, model tools, and paid web search/fetch providers.
+
+> This is a community plugin, not affiliated with any of the gateways or DeepSeek. Paid operations are charged according to the selected provider's pricing. The plugin shows current prices and your balance where the provider's API makes them available.
 
 ## Features
 
-- **Settings dashboard** at **Settings → PlusVibeAPI**: key status and replacement, balance, recent operations, model catalog with prices, and a web-search check.
-- **Seven model tools**: balance, usage history, model catalog, pricing, web search, page extraction, and image generation.
-- **Web providers** to use PlusVibeAPI as DSH's web search and page-fetch backend.
-- **Models in DSH**: expand a chat model in the dashboard to see its channels and prices, then add a channel to the `plusvibeapi` route in DSH's `llm-pi-ai` section. Added channels are marked “Already in DSH”, and other providers and route settings are preserved.
+- **Settings dashboard** at **Settings → PlusVibeAPI**: one tab per gateway with key status and replacement, balance where supported, model catalog with prices, and links to documentation.
+- **Models in DSH from all six gateways**: add a chat model directly from its provider tab. The dashboard creates the matching DSH route (`plusvibeapi`, `kodikrouter`, `aitunnel`, `proxyapi`, `polza`, or `routerai`) under `llm-pi-ai` or appends to it. Added models are marked “Already in DSH”; other providers and route settings are preserved.
+- **PlusVibeAPI tools**: balance, usage history, model catalog, pricing, web search, page extraction, and image generation.
+- **PlusVibeAPI web providers**: use PlusVibeAPI as DSH's web search and page-fetch backend.
+- Each API key lives in DSH's credential store and is never written into the profile patch.
 
-## Tools
+## Supported gateways
+
+| Gateway | Documentation | API base | Balance in dashboard | Model prices in dashboard |
+| --- | --- | --- | --- | --- |
+| PlusVibeAPI | [Docs](https://plusvibeapi.ru/docs) | `https://plusvibeapi.ru/v1` | Yes | RUB, per 1M tokens, with channels |
+| KodikRouter | [Docs](https://kodikrouter.ru/docs) | `https://api.kodikrouter.ru/v1` | — | USD, per 1M tokens |
+| AITunnel | [Docs](https://aitunnel.ru/docs) | `https://api.aitunnel.ru/v1` | Yes | RUB, per 1M tokens |
+| ProxyAPI | [Docs](https://proxyapi.ru/docs) | `https://api.proxyapi.ru/v1` | Yes* | Not returned by its models API |
+| Polza.ai | [Docs](https://polza.ai/docs) | `https://polza.ai/api/v1` | Yes | RUB, per 1M tokens (default provider) |
+| RouterAI | [Docs](https://routerai.ru/docs) | `https://routerai.ru/api/v1` | — | RUB, per 1M tokens (converted from per-token) |
+
+\* ProxyAPI's balance endpoint requires the API key permission **“Запрос баланса”**; without it the dashboard shows the permission error reported by ProxyAPI.
+
+Balance, usage history, prices, and context limits differ between providers. If a field is not exposed by a provider's API, the dashboard leaves it blank rather than estimating it. Search, page extraction, image generation, and the seven `plusvibe_*` tools are available **only for PlusVibeAPI**; the other five gateways are model catalog and DSH model-route integrations.
+
+## API keys
+
+| Gateway | DSH credential name | DSH model route |
+| --- | --- | --- |
+| PlusVibeAPI | `PLUSVIBEAPI_API_KEY` | `plusvibeapi` |
+| KodikRouter | `KODIKROUTER_API_KEY` | `kodikrouter` |
+| AITunnel | `AITUNNEL_API_KEY` | `aitunnel` |
+| ProxyAPI | `PROXYAPI_API_KEY` | `proxyapi` |
+| Polza.ai | `POLZA_API_KEY` | `polza` |
+| RouterAI | `ROUTERAI_API_KEY` | `routerai` |
+
+## PlusVibeAPI tools
 
 | Tool | What it does |
 | --- | --- |
@@ -23,13 +52,13 @@ Unofficial [PlusVibeAPI](https://plusvibeapi.ru/docs) integration for DeepSeek H
 | `plusvibe_extract` | Clean Markdown from 1–10 pages |
 | `plusvibe_image` | Synchronous image generation |
 
-The same capabilities are available in the settings dashboard; the tools are called by the DSH agent when you ask, for example, “Show my PlusVibeAPI balance” or “Search the web through PlusVibeAPI for …”.
+The tools are called by the DSH agent when you ask, for example, “Show my PlusVibeAPI balance” or “Search the web through PlusVibeAPI for …”.
 
 ## Requirements
 
 - DeepSeek Harness with the Web UI and its Plugins manager.
-- A PlusVibeAPI account and API key — see the [API documentation](https://plusvibeapi.ru/docs).
-- For adding models to DSH, the Host's `configEditor` service must be available (it ships with DSH's config editor). Without it, the dashboard explains why the Add buttons are disabled; the other features still work.
+- An API key for each gateway you want to use — see that gateway's documentation linked above.
+- For adding models to DSH, the Host's `configEditor` service must be available (it ships with DSH's config editor). Without it, the dashboard explains why the Add buttons are disabled; key, balance, and catalog features still work.
 
 ## Installation
 
@@ -62,14 +91,13 @@ github:lixynhay/dsh-plusvibeapi#<40-character-commit-sha>
 ## Configuration
 
 1. Open **Settings → PlusVibeAPI**.
-2. Paste your PlusVibeAPI key and save it. The key is stored in DSH's credential store under `PLUSVIBEAPI_API_KEY`; it is not written to the plugin's profile patch. When no DSH credential store is mounted, the plugin falls back to the `PLUSVIBEAPI_API_KEY` environment variable.
-3. Refresh the dashboard if needed. The model and price catalogs are cached for 10 minutes per process; **Refresh** forces an update.
+2. Pick a gateway tab, paste its API key, and save it. Each key is stored in DSH's credential store under the name in the table above, or read from that environment variable when no DSH credential store is mounted. Keys are not written to the plugin's profile patch.
+3. Open the **Models** section of the tab. Model catalogs are cached for 10 minutes per process; **Refresh** forces an update.
+4. Press **Add** on a chat model. The plugin creates that gateway's route with `api: openai-completions`, its `baseURL`, the credential name in `apiKeyEnv`, and the model's id, context window, output limit, and name. Existing entries are marked “Already in DSH”; repeated adds do not overwrite configuration. PlusVibeAPI models additionally let you pick a channel and prices.
 
-The same credential is used by the existing `plusvibeapi` model route. To use a PlusVibe model in DSH, expand its row in the dashboard, choose a channel, and press **Add**. The plugin creates an entry in the `plusvibeapi` route using the channel address as the model id, the model's context window and output limit, and the name “model · channel” (or the model name for the default channel). Existing entries are marked “Already in DSH”; repeated adds do not overwrite the configuration.
+The routes are independent: adding a model to `polza` or `routerai` leaves the existing `plusvibeapi` route and any other provider settings untouched. If you later remove a model from a gateway, the dashboard warns about saved route entries that no longer exist in the current catalog.
 
-If you later remove a model or channel from PlusVibe, the dashboard warns about saved route entries that no longer exist in the current catalog.
-
-### Web search and page fetch
+### Web search and page fetch (PlusVibeAPI)
 
 The plugin registers two DSH web providers under the id `plusvibe`:
 
@@ -80,8 +108,9 @@ Select them in DSH's web-tool settings, or set `searchProvider: plusvibe` and/or
 
 ## Privacy and costs
 
-- PlusVibeAPI operations go to `https://plusvibeapi.ru` and are charged to your PlusVibeAPI balance. Search, extraction, and image generation are paid tools.
-- Your API key stays in the DSH credential store (or the environment fallback) and is not included in the repository, README, or plugin configuration.
+- Each gateway request goes to that gateway's API base listed above. API keys stay in the DSH credential store (or the environment fallback) and are not included in the repository or plugin configuration.
+- Paid operations are charged by the gateway you use according to its own pricing. Balances and prices shown in the dashboard come from the provider's public or key-authenticated API and may change or be unavailable.
+- This plugin does not proxy or store your prompts, responses, or gateway credentials outside DSH's credential store.
 
 ## Development
 
@@ -91,7 +120,7 @@ The repository contains no build step. Run the tests with Node.js:
 node --test test/plugin.test.mjs test/client-smoke.test.mjs
 ```
 
-The offline tests use a stubbed API. Live read-only API checks run only when `PLUSVIBEAPI_LIVE_KEY` is set:
+The offline tests use stubbed gateways and require no keys. Optional live read-only PlusVibeAPI checks run only when `PLUSVIBEAPI_LIVE_KEY` is set:
 
 ```sh
 PLUSVIBEAPI_LIVE_KEY=sk-pv-… node --test test/plugin.test.mjs
@@ -101,7 +130,7 @@ In PowerShell: `$env:PLUSVIBEAPI_LIVE_KEY = 'sk-pv-…'; node --test test/plugin
 
 | Path | Contents |
 | --- | --- |
-| `index.js` | Host half: tools, web providers, API routes, credential and config-editor integration |
+| `index.js` | Host half: gateway registry, tools, web providers, API routes, credential and config-editor integration |
 | `client.js` | Web settings panel |
 | `cordis.patch.yml` | Bundle row for DSH |
 | `locale/` | English and Russian UI metadata |

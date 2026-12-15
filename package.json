@@ -1,8 +1,8 @@
 {
   "name": "@local/dsh-plusvibeapi",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "private": true,
-  "description": "Unofficial PlusVibeAPI integration for DeepSeek Harness: API tools, web search/fetch providers and a settings dashboard.",
+  "description": "Unofficial DeepSeek Harness integration for PlusVibeAPI, KodikRouter, AITunnel, ProxyAPI, Polza.ai and RouterAI: model catalogs, DSH model setup, API tools and a settings dashboard.",
   "license": "MIT",
   "repository": {
     "type": "git",
@@ -16,7 +16,12 @@
     "deepseek-harness",
     "dsh",
     "dsh-plugin",
-    "plusvibeapi"
+    "plusvibeapi",
+    "kodikrouter",
+    "aitunnel",
+    "proxyapi",
+    "polza",
+    "routerai"
   ],
   "type": "module",
   "main": "index.js",

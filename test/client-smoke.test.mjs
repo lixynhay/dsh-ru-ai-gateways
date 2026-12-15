@@ -16,6 +16,7 @@ test('client half: factory, dictionaries and slot registrations', () => {
     useEffect: () => {},
     useCallback: (fn) => fn,
     useMemo: (fn) => fn(),
+    useRef: (value) => ({ current: value }),
   };
   const exported = definition.factory((name) => {
     assert.equal(name, 'react');

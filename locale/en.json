@@ -1,7 +1,7 @@
 {
   "meta": {
     "title": "PlusVibeAPI",
-    "description": "Deep integration with plusvibeapi.ru: API tools, PlusVibeAPI web search and extract providers, and a settings dashboard with balance, spending and model prices.",
+    "description": "PlusVibeAPI, KodikRouter, AITunnel, ProxyAPI, Polza.ai and RouterAI in one DSH plugin: model catalogs with prices, one-click DSH model setup, a settings dashboard, and PlusVibeAPI API tools.",
     "detail": "docs/DETAIL.md"
   }
 }

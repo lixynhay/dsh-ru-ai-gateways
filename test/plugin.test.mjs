@@ -8,19 +8,23 @@ import { apply } from '../index.js';
 const LIVE_KEY = process.env.PLUSVIBEAPI_LIVE_KEY || '';
 
 function makeHarness(initialKey, options = {}) {
-  let key = initialKey;
+  const keyStore = new Map(initialKey ? [['PLUSVIBEAPI_API_KEY', initialKey]] : []);
   const tools = new Map();
   const searchProviders = [];
   const fetchProviders = [];
   const routes = [];
   const calls = { set: [], unset: [] };
   const credentials = {
-    async resolve(ref) { return ref === 'PLUSVIBEAPI_API_KEY' && key ? { value: key, source: 'stored' } : undefined; },
-    async describe(ref) {
-      return { configured: ref === 'PLUSVIBEAPI_API_KEY' && !!key, source: 'stored', writable: true, masked: key ? 'sk-pv…' + key.slice(-4) : undefined };
+    async resolve(ref) {
+      const value = keyStore.get(ref);
+      return value ? { value, source: 'stored' } : undefined;
     },
-    async set(ref, value) { calls.set.push([ref, value]); if (ref === 'PLUSVIBEAPI_API_KEY') key = value; },
-    async unset(ref) { calls.unset.push(ref); if (ref === 'PLUSVIBEAPI_API_KEY') key = undefined; },
+    async describe(ref) {
+      const value = keyStore.get(ref);
+      return { configured: !!value, source: 'stored', writable: true, masked: value ? 'sk-…' + value.slice(-4) : undefined };
+    },
+    async set(ref, value) { calls.set.push([ref, value]); keyStore.set(ref, value); },
+    async unset(ref) { calls.unset.push(ref); keyStore.delete(ref); },
   };
   const ctx = {
     tools: { register(tool) { tools.set(tool.name, tool); return () => tools.delete(tool.name); } },
@@ -354,6 +358,27 @@ test('route: POST /models adds the chosen channel to the DSH llm-pi-ai config vi
   }
 });
 
+test('route: creating a missing plusvibeapi route uses the OpenAI /v1 base URL', async () => {
+  const editor = makeEditor([]);
+  delete editor.row.options.config.providers.plusvibeapi;
+  const h = makeHarness('sk-test', { editor });
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = stubPlusVibeFetch();
+  try {
+    const added = await invoke(h.routes[0], 'POST', '/plusvibe-api/models', { model: 'model-one', channel: 'model-one' });
+    assert.equal(added.status, 200, JSON.stringify(added.body));
+    assert.deepEqual(editor.row.options.config.providers.plusvibeapi, {
+      displayName: 'PlusVibeAPI',
+      apiKeyEnv: 'PLUSVIBEAPI_API_KEY',
+      api: 'openai-completions',
+      baseURL: 'https://plusvibeapi.ru/v1',
+      models: [{ id: 'model-one', name: 'Model One', contextWindow: 900000, maxTokens: 393216 }],
+    });
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+});
+
 test('route: overview caches models and pricing and refresh=1 bypasses the cache', async () => {
   const base = stubPlusVibeFetch();
   const hits = { models: 0, pricing: 0 };
@@ -422,6 +447,244 @@ test('route: POST /models rejects unknown models, unknown channels, non-chat mod
     const res = await invoke(noEditor.routes[0], 'POST', '/plusvibe-api/models', { model: 'model-one', channel: 'model-one:cheap' });
     assert.equal(res.status, 503);
     assert.match(res.body.error, /config editor/);
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+});
+
+const GATEWAY_FETCH_FIXTURES = {
+  'api.kodikrouter.ru/v1/models': {
+    data: [
+      {
+        id: 'k-chat', name: 'K Chat', api_surfaces: ['chat'], api_surface: 'chat',
+        context_length: 64000, max_completion_tokens: 4096,
+        input_price_per_1m: 0.25, output_price_per_1m: 1.5, price_currency: 'USD',
+        input_modalities: ['text'], output_modalities: ['text'],
+      },
+      { id: 'k-image', name: 'K Image', api_surfaces: ['images'], api_surface: 'images' },
+    ],
+  },
+  'api.aitunnel.ru/public/aitunnel/models/chat': {
+    'a-chat': {
+      modalities: { input: ['text', 'image'], output: ['text'] },
+      context_size: 128000, max_output: 8192, prompt_cost: 100, completion_cost: 300,
+    },
+    'a-image': { modalities: { input: ['text'], output: ['image'] }, context_size: 1000 },
+  },
+  'api.aitunnel.ru/v1/aitunnel/balance': { balance: 555, budget: 700 },
+  'api.proxyapi.ru/v1/models': {
+    data: [
+      { id: 'claude-x', display_name: 'Claude X' },
+      { id: 'gpt-image-1', name: 'Image generation' },
+      { id: 'text-embedding-3-small', name: 'Embeddings' },
+    ],
+  },
+  'api.proxyapi.ru/proxyapi/balance': { balance: 42 },
+  'polza.ai/api/v1/models': {
+    data: [
+      {
+        id: 'p-chat', name: 'P Chat', type: 'chat',
+        context_length: 32000, max_completion_tokens: 4096,
+        architecture: { input_modalities: ['text'], output_modalities: ['text'] },
+        top_provider: {
+          context_length: 32000, max_completion_tokens: 4096,
+          pricing: { prompt_per_million: 9.5, completion_per_million: 12, currency: 'RUB' },
+        },
+      },
+      { id: 'p-image', name: 'P Image', type: 'image' },
+    ],
+  },
+  'polza.ai/api/v2/balance': { amount: '100.00', available: '90.00', reservedAmount: '5.00', spentAmount: '10.00' },
+  'routerai.ru/api/v1/models': {
+    data: [
+      {
+        id: 'r-chat', name: 'R Chat', context_length: 128000,
+        architecture: { input_modalities: ['text'], output_modalities: ['text'] },
+        pricing: { prompt: 0.000003, completion: 0.000006 },
+      },
+      {
+        id: 'r-image', name: 'R Image', architecture: { output_modalities: ['image'] },
+        pricing: { prompt: 0.001, completion: 0.002 },
+      },
+      {
+        id: 'r-mixed', name: 'R Mixed',
+        architecture: { output_modalities: ['text', 'image'] },
+        pricing: { prompt: 0.000001, completion: 0.000002 },
+      },
+      {
+        id: 'r-audio', name: 'R Audio',
+        architecture: { output_modalities: ['text', 'audio'] },
+        pricing: { prompt: 0.000001, completion: 0.000002 },
+      },
+    ],
+  },
+};
+
+function stubGatewayFetch(overrides = {}, observed = []) {
+  const payloads = { ...GATEWAY_FETCH_FIXTURES, ...overrides };
+  return async (url) => {
+    const parsed = new URL(String(url));
+    const key = `${parsed.hostname}${parsed.pathname}`;
+    observed.push(key);
+    if (!(key in payloads)) return Response.json({ error: 'unexpected path ' + key }, { status: 404 });
+    return Response.json(payloads[key]);
+  };
+}
+
+test('route: every gateway has its own key, catalog normalization and documented docs link', async () => {
+  const editor = makeEditor([{ id: 'pv-model', name: 'PV Model' }]);
+  const h = makeHarness(undefined, { editor });
+  const observed = [];
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = stubGatewayFetch({}, observed);
+  const cases = [
+    {
+      id: 'kodikrouter', keyRef: 'KODIKROUTER_API_KEY', label: 'KodikRouter', docs: 'https://kodikrouter.ru/docs',
+      model: {
+        id: 'k-chat', name: 'K Chat', type: 'chat', context: 64000, max_output: 4096,
+        input_modalities: ['text'], output_modalities: ['text'], input_per_1m: 0.25, output_per_1m: 1.5, currency: 'USD',
+      },
+      balance: undefined,
+    },
+    {
+      id: 'aitunnel', keyRef: 'AITUNNEL_API_KEY', label: 'AITunnel', docs: 'https://aitunnel.ru/docs',
+      model: {
+        id: 'a-chat', name: 'a-chat', type: 'chat', context: 128000, max_output: 8192,
+        input_modalities: ['text', 'image'], output_modalities: ['text'], input_per_1m: 100, output_per_1m: 300, currency: 'RUB',
+      },
+      balance: { amount: 555, currency: 'RUB', budget: 700 },
+    },
+    {
+      id: 'proxyapi', keyRef: 'PROXYAPI_API_KEY', label: 'ProxyAPI', docs: 'https://proxyapi.ru/docs',
+      model: {
+        id: 'claude-x', name: 'Claude X', type: 'chat', context: null, max_output: null,
+        input_modalities: [], output_modalities: [], currency: 'RUB',
+      },
+      balance: { amount: 42, currency: 'RUB' },
+    },
+    {
+      id: 'polza', keyRef: 'POLZA_API_KEY', label: 'Polza.ai', docs: 'https://polza.ai/docs',
+      model: {
+        id: 'p-chat', name: 'P Chat', type: 'chat', context: 32000, max_output: 4096,
+        input_modalities: ['text'], output_modalities: ['text'], input_per_1m: 9.5, output_per_1m: 12, currency: 'RUB',
+      },
+      balance: { amount: 90, currency: 'RUB', total: 100, reserved: 5, spent: 10 },
+    },
+    {
+      id: 'routerai', keyRef: 'ROUTERAI_API_KEY', label: 'RouterAI', docs: 'https://routerai.ru/docs',
+      model: {
+        id: 'r-chat', name: 'R Chat', type: 'chat', context: 128000, max_output: null,
+        input_modalities: ['text'], output_modalities: ['text'], input_per_1m: 3, output_per_1m: 6, currency: 'RUB',
+      },
+      balance: undefined,
+    },
+  ];
+  try {
+    const before = await invoke(h.routes[0], 'GET', '/plusvibe-api/overview?provider=kodikrouter');
+    assert.equal(before.status, 200);
+    assert.equal(before.body.provider.id, 'kodikrouter');
+    assert.equal(before.body.key.ref, 'KODIKROUTER_API_KEY');
+    assert.equal(before.body.key.configured, false);
+    assert.equal(before.body.models, undefined);
+    assert.equal(observed.length, 0, 'an unconfigured gateway makes no request');
+
+    for (const item of cases) {
+      const key = await invoke(h.routes[0], 'POST', '/plusvibe-api/key', { provider: item.id, value: `sk-${item.id}-test` });
+      assert.equal(key.status, 200, item.id);
+      assert.deepEqual(h.calls.set.at(-1), [item.keyRef, `sk-${item.id}-test`]);
+
+      const res = await invoke(h.routes[0], 'GET', `/plusvibe-api/overview?provider=${item.id}`);
+      assert.equal(res.status, 200, item.id);
+      assert.equal(res.body.provider.id, item.id);
+      assert.equal(res.body.provider.label, item.label);
+      assert.equal(res.body.provider.docs, item.docs);
+      assert.equal(res.body.provider.keyRef, item.keyRef);
+      assert.deepEqual(res.body.models, [item.model], item.id);
+      assert.equal(res.body.modelsError, undefined, item.id);
+      assert.deepEqual(res.body.balance, item.balance, item.id);
+      assert.equal(res.body.balanceError, undefined, item.id);
+      assert.equal(res.body.usage, undefined, item.id);
+      assert.equal(res.body.pricing, undefined, item.id);
+      assert.equal(res.body.usageError, undefined, item.id);
+      assert.equal(res.body.pricingError, undefined, item.id);
+      assert.equal(res.body.dsh.canEdit, true, item.id);
+      assert.equal(res.body.providers.length, 6);
+    }
+    assert.deepEqual(
+      (await invoke(h.routes[0], 'GET', '/plusvibe-api/overview')).body.providers.map((p) => p.id),
+      ['plusvibeapi', 'kodikrouter', 'aitunnel', 'proxyapi', 'polza', 'routerai'],
+    );
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+});
+
+test('route: adding a model to another gateway creates that route and keeps PlusVibe intact', async () => {
+  const editor = makeEditor([{ id: 'pv-model', name: 'PV Model' }]);
+  const h = makeHarness(undefined, { editor });
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = stubGatewayFetch();
+  try {
+    await invoke(h.routes[0], 'POST', '/plusvibe-api/key', { provider: 'kodikrouter', value: 'sk-kodik-test' });
+    const added = await invoke(h.routes[0], 'POST', '/plusvibe-api/models', {
+      provider: 'kodikrouter', model: 'k-chat', channel: 'k-chat',
+    });
+    assert.equal(added.status, 200);
+    assert.equal(added.body.ok, true);
+    assert.equal(added.body.already, false);
+    assert.deepEqual(added.body.model, { id: 'k-chat', name: 'K Chat', contextWindow: 64000, maxTokens: 4096 });
+    assert.deepEqual(added.body.dsh.models.map((m) => m.id), ['k-chat']);
+    const providers = editor.row.options.config.providers;
+    assert.deepEqual(providers.kodikrouter, {
+      displayName: 'KodikRouter',
+      apiKeyEnv: 'KODIKROUTER_API_KEY',
+      api: 'openai-completions',
+      baseURL: 'https://api.kodikrouter.ru/v1',
+      models: [{ id: 'k-chat', name: 'K Chat', contextWindow: 64000, maxTokens: 4096 }],
+    });
+    assert.deepEqual(providers.plusvibeapi.models, [{ id: 'pv-model', name: 'PV Model' }]);
+    assert.equal(JSON.stringify(editor.row.options.config).includes('sk-kodik-test'), false);
+    assert.equal(editor.writes, 1);
+
+    const again = await invoke(h.routes[0], 'POST', '/plusvibe-api/models', {
+      provider: 'kodikrouter', model: 'k-chat', channel: 'k-chat',
+    });
+    assert.equal(again.status, 200);
+    assert.equal(again.body.already, true);
+    assert.equal(editor.writes, 1);
+
+    const overview = await invoke(h.routes[0], 'GET', '/plusvibe-api/overview?provider=kodikrouter');
+    assert.deepEqual(overview.body.dsh.models, [{ id: 'k-chat', name: 'K Chat' }]);
+    assert.equal(overview.body.dsh.models[0].stale, undefined);
+
+    const wrongChannel = await invoke(h.routes[0], 'POST', '/plusvibe-api/models', {
+      provider: 'kodikrouter', model: 'k-chat', channel: 'k-chat:other',
+    });
+    assert.equal(wrongChannel.status, 400);
+    assert.match(wrongChannel.body.error, /Unknown channel/);
+    assert.equal(editor.writes, 1);
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+});
+
+test('route: unknown provider is a 400 and provider HTTP errors keep that provider label and hint', async () => {
+  const h = makeHarness(undefined, { editor: makeEditor([]) });
+  const realFetch = globalThis.fetch;
+  try {
+    const unknown = await invoke(h.routes[0], 'GET', '/plusvibe-api/overview?provider=nope');
+    assert.equal(unknown.status, 400);
+    assert.match(unknown.body.error, /Unknown provider: nope/);
+
+    await invoke(h.routes[0], 'POST', '/plusvibe-api/key', { provider: 'polza', value: 'sk-bad' });
+    globalThis.fetch = async () => Response.json({ error: 'invalid token' }, { status: 401 });
+    const res = await invoke(h.routes[0], 'GET', '/plusvibe-api/overview?provider=polza');
+    assert.equal(res.status, 200);
+    assert.equal(res.body.key.configured, true);
+    assert.equal(res.body.models, undefined);
+    assert.match(res.body.modelsError, /Polza\.ai 401: invalid token/);
+    assert.match(res.body.modelsError, /Settings → Polza\.ai/);
+    assert.match(res.body.balanceError, /Polza\.ai 401/);
   } finally {
     globalThis.fetch = realFetch;
   }

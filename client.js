@@ -9,16 +9,17 @@ window.__ModuleLoader__.load({
 
     const ru = {
       nav: 'PlusVibeAPI',
-      subtitle: 'Баланс, расходы, модели и веб-инструменты plusvibeapi.ru в одном месте.',
+      subtitle: 'Баланс, модели, цены и подключение API-шлюзов в одном месте.',
+      providerPick: 'API-шлюз',
       refresh: 'Обновить',
       refreshing: 'Обновление…',
       statusOn: 'Ключ подключён',
       statusOff: 'Нужен ключ',
       statusChecking: 'Проверка…',
       keyTitle: 'API-ключ',
-      keyHint: 'Ключ хранится в хранилище учётных данных DSH под именем {ref}. Он используется инструментами плагина и провайдерами веб-поиска; маршрут моделей plusvibeapi читает то же имя.',
-      keyPlaceholder: 'sk-pv-…',
-      keyPlaceholderReplace: 'Новый ключ sk-pv-…',
+      keyHint: 'Ключ хранится в хранилище учётных данных DSH под именем {ref}. Он используется для модели {route} и инструментов этого шлюза.',
+      keyPlaceholder: 'sk-…',
+      keyPlaceholderReplace: 'Новый ключ…',
       keySave: 'Сохранить',
       keyReplace: 'Заменить ключ',
       keyRemove: 'Удалить ключ',
@@ -30,9 +31,15 @@ window.__ModuleLoader__.load({
       sourceEnvironment: 'переменная окружения',
       sourceUnknown: 'неизвестно',
       keyReadOnly: 'Сервис учётных данных недоступен — ключ нельзя изменить из интерфейса.',
-      missingKey: 'Добавьте API-ключ PlusVibeAPI, чтобы увидеть баланс, расходы и модели.',
+      missingKey: 'Добавьте API-ключ {label}, чтобы увидеть модели и цены.',
       balanceTitle: 'Баланс',
-      balanceCaption: 'Предоплаченный баланс PlusVibeAPI',
+      balanceCaption: 'Предоплаченный баланс {label}',
+      balanceUnavailable: 'Этот шлюз не отдаёт баланс по API — откройте его личный кабинет.',
+      balanceTotal: 'Всего: {value}',
+      balanceReserved: 'В резерве: {value}',
+      balanceSpent: 'Потрачено: {value}',
+      balanceBudget: 'Бюджет: {value}',
+      balanceAllowance: 'Допуск: {value}',
       usageTitle: 'Последние операции',
       usageTotal: 'Всего записей: {total}',
       usageEmpty: 'Операций пока нет.',
@@ -48,23 +55,24 @@ window.__ModuleLoader__.load({
       modelsShown: 'Показано {shown} из {total}',
       modelsError: 'Не удалось загрузить модели',
       modelContext: 'Контекст',
-      modelInput: 'Вход, ₽/1M',
-      modelOutput: 'Выход, ₽/1M',
-      modelsHint: 'Цены из /v1/models; каналы и их цены — из /v1/pricing, ₽ за 1M токенов.',
+      modelInput: 'Вход / 1M',
+      modelOutput: 'Выход / 1M',
+      modelsHint: 'Цены — за 1M токенов в валюте модели. «Добавить» создаёт или дополняет маршрут DSH.',
       pricingError: 'Не удалось загрузить каналы',
-      dshStale: 'Записи в маршруте DSH больше не найдены в PlusVibe: {names}. Удалите их из конфигурации DSH.',
+      dshStale: 'Записи в маршруте DSH больше не найдены у {label}: {names}. Удалите их из конфигурации DSH.',
       dshColumn: 'DSH',
       modelAdd: 'Добавить',
       modelAddClose: 'Скрыть',
       channelsTitle: 'Каналы модели {name}',
       channelDefault: 'по умолчанию',
       channelDefaultName: 'основной',
+      channelDirect: 'напрямую',
       channelPrices: 'Вход {input} / 1M · выход {output} / 1M',
       channelAdd: 'Добавить',
       channelAdding: 'Добавление…',
       channelAlready: 'Уже в DSH',
       channelNoData: 'Для этой модели нет данных о каналах.',
-      channelsHint: 'addressAs канала становится id модели в DSH; цена — за 1M токенов.',
+      channelsHint: '«Добавить» создаёт или дополняет маршрут этого шлюза в DSH; перезапуск не нужен.',
       dshReadOnly: 'Редактор конфигурации DSH недоступен — добавлять модели нельзя.',
       modelAdded: 'Добавлено в DSH: {name}. Модель доступна в выборе без перезапуска.',
       modelAlready: 'Уже есть в DSH: {name}.',
@@ -78,23 +86,24 @@ window.__ModuleLoader__.load({
       searchSources: 'Источники',
       searchNoResults: 'Ничего не найдено.',
       searchError: 'Ошибка поиска',
-      errorLoad: 'Не удалось загрузить данные PlusVibeAPI',
+      errorLoad: 'Не удалось загрузить данные API-шлюза',
       retry: 'Повторить',
-      footer: 'Веб-поиск и загрузка страниц также доступны как провайдеры «PlusVibeAPI» в настройках веб-инструментов. Документация: plusvibeapi.ru/docs',
+      footer: 'Веб-поиск и загрузка страниц доступны как провайдеры «PlusVibeAPI» в настройках веб-инструментов. Документация:',
     };
 
     const en = {
       nav: 'PlusVibeAPI',
-      subtitle: 'Balance, spending, models and web tools of plusvibeapi.ru in one place.',
+      subtitle: 'Balances, models, prices and API gateway connections in one place.',
+      providerPick: 'API gateway',
       refresh: 'Refresh',
       refreshing: 'Refreshing…',
       statusOn: 'Key connected',
       statusOff: 'Key required',
       statusChecking: 'Checking…',
       keyTitle: 'API key',
-      keyHint: 'The key is stored in the DSH credential store under {ref}. Plugin tools and web providers use it; the plusvibeapi model route reads the same name.',
-      keyPlaceholder: 'sk-pv-…',
-      keyPlaceholderReplace: 'New key sk-pv-…',
+      keyHint: 'The key is stored in the DSH credential store under {ref}. It is used by the {route} model route and this gateway\'s tools.',
+      keyPlaceholder: 'sk-…',
+      keyPlaceholderReplace: 'New key…',
       keySave: 'Save',
       keyReplace: 'Replace key',
       keyRemove: 'Remove key',
@@ -106,9 +115,15 @@ window.__ModuleLoader__.load({
       sourceEnvironment: 'environment variable',
       sourceUnknown: 'unknown',
       keyReadOnly: 'The credential service is unavailable — the key cannot be changed here.',
-      missingKey: 'Add a PlusVibeAPI API key to see balance, spending and models.',
+      missingKey: 'Add a {label} API key to see models and prices.',
       balanceTitle: 'Balance',
-      balanceCaption: 'PlusVibeAPI prepaid balance',
+      balanceCaption: '{label} prepaid balance',
+      balanceUnavailable: 'This gateway does not expose a balance API — check its dashboard.',
+      balanceTotal: 'Total: {value}',
+      balanceReserved: 'Reserved: {value}',
+      balanceSpent: 'Spent: {value}',
+      balanceBudget: 'Budget: {value}',
+      balanceAllowance: 'Allowance: {value}',
       usageTitle: 'Recent operations',
       usageTotal: 'Records total: {total}',
       usageEmpty: 'No operations yet.',
@@ -124,23 +139,24 @@ window.__ModuleLoader__.load({
       modelsShown: 'Showing {shown} of {total}',
       modelsError: 'Could not load models',
       modelContext: 'Context',
-      modelInput: 'Input, ₽/1M',
-      modelOutput: 'Output, ₽/1M',
-      modelsHint: 'Prices from /v1/models; channels and their prices from /v1/pricing, RUB per 1M tokens.',
+      modelInput: 'Input / 1M',
+      modelOutput: 'Output / 1M',
+      modelsHint: 'Prices are per 1M tokens in the model currency. Add creates or extends the DSH route.',
       pricingError: 'Could not load channels',
-      dshStale: 'DSH route entries no longer found in PlusVibe: {names}. Remove them from the DSH config.',
+      dshStale: 'DSH route entries no longer found at {label}: {names}. Remove them from the DSH config.',
       dshColumn: 'DSH',
       modelAdd: 'Add',
       modelAddClose: 'Hide',
       channelsTitle: 'Channels of {name}',
       channelDefault: 'default',
       channelDefaultName: 'main',
+      channelDirect: 'direct',
       channelPrices: 'Input {input} / 1M · output {output} / 1M',
       channelAdd: 'Add',
       channelAdding: 'Adding…',
       channelAlready: 'Already in DSH',
       channelNoData: 'No channel data for this model.',
-      channelsHint: 'The channel addressAs becomes the DSH model id; prices are per 1M tokens.',
+      channelsHint: 'Add creates or extends this gateway\'s DSH route; no restart is needed.',
       dshReadOnly: 'The DSH config editor is unavailable — models cannot be added.',
       modelAdded: 'Added to DSH: {name}. Selectable without a restart.',
       modelAlready: 'Already in DSH: {name}.',
@@ -154,9 +170,9 @@ window.__ModuleLoader__.load({
       searchSources: 'Sources',
       searchNoResults: 'Nothing found.',
       searchError: 'Search failed',
-      errorLoad: 'Could not load PlusVibeAPI data',
+      errorLoad: 'Could not load API gateway data',
       retry: 'Retry',
-      footer: 'Web search and page fetching are also available as “PlusVibeAPI” providers in the web tools settings. Docs: plusvibeapi.ru/docs',
+      footer: 'Web search and page fetching are also available as “PlusVibeAPI” providers in the web tools settings. Docs:',
     };
 
     const S = {
@@ -206,6 +222,13 @@ window.__ModuleLoader__.load({
         background: on ? 'var(--dsw-alias-state-success-tertiary)' : 'var(--dsw-alias-state-warn-tertiary)',
         color: on ? 'var(--dsw-alias-state-success-primary)' : 'var(--dsw-alias-state-warn-primary)',
       }),
+      tab: (active) => ({
+        appearance: 'none', borderRadius: 999, padding: '5px 12px', fontSize: 12.5, cursor: 'pointer', fontFamily: 'inherit',
+        fontWeight: active ? 600 : 500, whiteSpace: 'nowrap',
+        border: '1px solid var(--dsw-alias-border-l2)',
+        background: active ? 'var(--dsw-alias-button-primary-fill, var(--dsw-alias-brand-primary))' : 'transparent',
+        color: active ? 'var(--dsw-alias-label-primary-foreground, #fff)' : 'var(--dsw-alias-label-primary)',
+      }),
       tableWrap: { overflowX: 'auto' },
       table: { width: '100%', borderCollapse: 'collapse', fontSize: 12.5 },
       th: { textAlign: 'left', fontWeight: 500, color: 'var(--dsw-alias-label-secondary)', padding: '4px 8px 6px 0', borderBottom: '1px solid var(--dsw-alias-border-l1)', whiteSpace: 'nowrap' },
@@ -225,7 +248,8 @@ window.__ModuleLoader__.load({
       if (v >= 1e6) return (Math.round((v / 1e6) * 10) / 10).toLocaleString('ru-RU') + 'M';
       return Math.round(v / 1000) + 'K';
     };
-    const fmtPrice = (v) => (isNum(v) ? v.toLocaleString('ru-RU', { maximumFractionDigits: 2 }) : '—');
+    const CURRENCY = { RUB: '₽', USD: '$', EUR: '€' };
+    const fmtMoney = (v, currency) => (isNum(v) ? fmtNum(v, 2) + ' ' + (CURRENCY[currency] || currency || '₽') : '—');
     const fmtDate = (v) => {
       if (v === null || v === undefined || v === '') return '—';
       const d = new Date(v);
@@ -246,20 +270,43 @@ window.__ModuleLoader__.load({
       const [query, setQuery] = useState('');
       const [mode, setMode] = useState('turbo');
       const [search, setSearch] = useState({ phase: 'idle' });
+      const [providerId, setProviderId] = useState('plusvibeapi');
+      const [providerOptions, setProviderOptions] = useState([]);
+      const providerRef = React.useRef(providerId);
+      providerRef.current = providerId;
 
       const load = useCallback(async (force) => {
+        const requested = providerId;
         setState((s) => ({ ...s, phase: 'loading' }));
         try {
-          const res = await fetch(API + '/overview' + (force === true ? '?refresh=1' : ''), { cache: 'no-store', credentials: 'same-origin' });
+          const query = '?provider=' + encodeURIComponent(requested) + (force === true ? '&refresh=1' : '');
+          const res = await fetch(API + '/overview' + query, { cache: 'no-store', credentials: 'same-origin' });
           const data = await res.json().catch(() => null);
+          if (providerRef.current !== requested) return;
           if (!res.ok || !data || data.error) throw new Error(data?.error || 'HTTP ' + res.status);
+          if (Array.isArray(data.providers)) setProviderOptions(data.providers);
           setState({ phase: 'ready', data, error: null });
         } catch (error) {
+          if (providerRef.current !== requested) return;
           setState((s) => ({ ...s, phase: 'error', error: String(error?.message || error) }));
         }
-      }, []);
+      }, [providerId]);
 
       useEffect(() => { load(); }, [load]);
+
+      function switchProvider(id) {
+        if (id === providerId) return;
+        providerRef.current = id;
+        setProviderId(id);
+        setState({ phase: 'loading', data: null, error: null });
+        setKeyInput('');
+        setNotice(null);
+        setFilter('');
+        setExpanded(null);
+        setModelNotice(null);
+        setQuery('');
+        setSearch({ phase: 'idle' });
+      }
 
       async function saveKey() {
         const value = keyInput.trim();
@@ -270,7 +317,7 @@ window.__ModuleLoader__.load({
           const res = await fetch(API + '/key', {
             method: 'POST', credentials: 'same-origin',
             headers: { 'content-type': 'application/json' },
-            body: JSON.stringify({ value }),
+            body: JSON.stringify({ value, provider: providerId }),
           });
           const data = await res.json().catch(() => null);
           if (!res.ok || !data?.ok) throw new Error(data?.error || 'HTTP ' + res.status);
@@ -289,7 +336,7 @@ window.__ModuleLoader__.load({
         setBusy(true);
         setNotice(null);
         try {
-          const res = await fetch(API + '/key', { method: 'DELETE', credentials: 'same-origin' });
+          const res = await fetch(API + '/key?provider=' + encodeURIComponent(providerId), { method: 'DELETE', credentials: 'same-origin' });
           const data = await res.json().catch(() => null);
           if (!res.ok || !data?.ok) throw new Error(data?.error || 'HTTP ' + res.status);
           setNotice({ kind: 'ok', text: t('keyRemoved') });
@@ -329,7 +376,7 @@ window.__ModuleLoader__.load({
           const res = await fetch(API + '/models', {
             method: 'POST', credentials: 'same-origin',
             headers: { 'content-type': 'application/json' },
-            body: JSON.stringify({ model: model.id, channel: variant.model }),
+            body: JSON.stringify({ model: model.id, channel: variant.model, provider: providerId }),
           });
           const body = await res.json().catch(() => null);
           if (!res.ok || !body?.ok) throw new Error(body?.error || 'HTTP ' + res.status);
@@ -343,6 +390,17 @@ window.__ModuleLoader__.load({
       }
 
       const data = state.data;
+      const gateways = Array.isArray(data?.providers) ? data.providers : providerOptions;
+      const gateway = gateways.find((p) => p.id === providerId) || data?.provider || {
+        id: providerId,
+        label: providerId === 'plusvibeapi' ? 'PlusVibeAPI' : providerId,
+        route: providerId,
+        currency: 'RUB',
+        docs: '',
+        capabilities: { balance: providerId === 'plusvibeapi', usage: providerId === 'plusvibeapi', search: providerId === 'plusvibeapi' },
+      };
+      const caps = gateway.capabilities || {};
+      const gatewayCurrency = gateway.currency || 'RUB';
       const key = data?.key;
       const configured = !!key?.configured;
       const loading = state.phase === 'loading';
@@ -365,6 +423,7 @@ window.__ModuleLoader__.load({
         return map;
       }, [data]);
       const channelLabel = (v) => {
+        if (v.direct) return t('channelDirect');
         if (typeof v.provider_alias === 'string' && v.provider_alias !== '') return v.provider_alias;
         const idx = String(v.model).lastIndexOf(':');
         return idx >= 0 ? String(v.model).slice(idx + 1) : t('channelDefaultName');
@@ -379,11 +438,20 @@ window.__ModuleLoader__.load({
       const pill = state.phase === 'loading' && data === null
         ? h('span', { style: S.pill(true) }, t('statusChecking'))
         : h('span', { style: S.pill(configured) }, configured ? t('statusOn') : t('statusOff'));
+      const bal = data?.balance;
+      const balAmount = isNum(bal?.amount) ? bal.amount : (isNum(bal?.balance_rub) ? bal.balance_rub : bal?.balance);
+      const balCurrency = bal?.currency || gatewayCurrency;
+      const balanceDetails = [];
+      if (isNum(bal?.total)) balanceDetails.push(t('balanceTotal', { value: fmtMoney(bal.total, balCurrency) }));
+      if (isNum(bal?.reserved)) balanceDetails.push(t('balanceReserved', { value: fmtMoney(bal.reserved, balCurrency) }));
+      if (isNum(bal?.spent)) balanceDetails.push(t('balanceSpent', { value: fmtMoney(bal.spent, balCurrency) }));
+      if (isNum(bal?.budget)) balanceDetails.push(t('balanceBudget', { value: fmtMoney(bal.budget, balCurrency) }));
+      if (isNum(bal?.allowance)) balanceDetails.push(t('balanceAllowance', { value: fmtMoney(bal.allowance, balCurrency) }));
 
       return h('div', { style: S.page },
         h('div', { style: S.header },
           h('div', null,
-            h('h1', { style: S.h1 }, 'PlusVibeAPI'),
+            h('h1', { style: S.h1 }, gateway.label),
             h('p', { style: S.sub }, t('subtitle')),
           ),
           h('div', { style: { display: 'flex', alignItems: 'center', gap: 8 } },
@@ -391,6 +459,15 @@ window.__ModuleLoader__.load({
             h('button', { type: 'button', style: { ...S.btnGhost, opacity: loading ? 0.6 : 1 }, disabled: loading, onClick: () => load(true) }, loading ? t('refreshing') : t('refresh')),
           ),
         ),
+
+        gateways.length > 1
+          ? h('div', { style: S.row, role: 'tablist', 'aria-label': t('providerPick') },
+              gateways.map((p) => h('button', {
+                key: p.id, type: 'button', role: 'tab', 'aria-selected': p.id === providerId,
+                style: S.tab(p.id === providerId), onClick: () => switchProvider(p.id),
+              }, p.label)),
+            )
+          : null,
 
         state.phase === 'error'
           ? h('div', { style: S.card },
@@ -404,7 +481,7 @@ window.__ModuleLoader__.load({
             h('h2', { style: S.h2 }, t('keyTitle')),
             key?.masked ? h('code', { style: S.code }, key.masked) : null,
           ),
-          h('p', { style: S.hint }, t('keyHint', { ref: key?.ref || 'PLUSVIBEAPI_API_KEY' })),
+          h('p', { style: S.hint }, t('keyHint', { ref: key?.ref || gateway.keyRef || '…', route: gateway.route || providerId })),
           configured
             ? h('div', { style: S.row },
                 h('span', { style: S.muted }, t('keySource', { source: sourceLabel(key.source) })),
@@ -430,21 +507,28 @@ window.__ModuleLoader__.load({
         ),
 
         data !== null && !configured
-          ? h('div', { style: S.card }, h('p', { style: S.hint }, t('missingKey')))
+          ? h('div', { style: S.card }, h('p', { style: S.hint }, t('missingKey', { label: gateway.label })))
           : null,
 
-        configured && data?.balance
+        configured && caps.balance && bal
           ? h('section', { style: S.card },
               h('h2', { style: S.h2 }, t('balanceTitle')),
-              h('div', { style: { fontSize: 28, fontWeight: 700, letterSpacing: '-0.02em', fontVariantNumeric: 'tabular-nums' } }, fmtRub(data.balance.balance_rub)),
-              h('p', { style: S.hint }, t('balanceCaption')),
+              h('div', { style: { fontSize: 28, fontWeight: 700, letterSpacing: '-0.02em', fontVariantNumeric: 'tabular-nums' } }, fmtMoney(balAmount, balCurrency)),
+              h('p', { style: S.hint }, t('balanceCaption', { label: gateway.label })),
+              balanceDetails.length > 0 ? h('p', { style: S.muted }, balanceDetails.join(' · ')) : null,
             )
           : null,
         configured && data?.balanceError
           ? h('div', { style: S.card }, h('p', { style: S.err }, data.balanceError))
           : null,
+        configured && !caps.balance && data !== null
+          ? h('div', { style: S.card },
+              h('p', { style: S.hint }, t('balanceUnavailable')),
+              gateway.docs ? h('a', { href: gateway.docs, target: '_blank', rel: 'noreferrer noopener', style: S.link }, gateway.docs) : null,
+            )
+          : null,
 
-        configured
+        configured && caps.usage
           ? h('section', { style: S.card },
               h('div', { style: S.cardHead },
                 h('h2', { style: S.h2 }, t('usageTitle')),
@@ -481,7 +565,7 @@ window.__ModuleLoader__.load({
               ),
               data?.modelsError ? h('p', { style: S.err }, t('modelsError') + ': ' + data.modelsError) : null,
               data?.pricingError ? h('p', { style: S.err }, t('pricingError') + ': ' + data.pricingError) : null,
-              staleDsh.length > 0 ? h('p', { style: S.err }, t('dshStale', { names: staleDsh.map((m) => m.id).join(', ') })) : null,
+              staleDsh.length > 0 ? h('p', { style: S.err }, t('dshStale', { label: gateway.label, names: staleDsh.map((m) => m.id).join(', ') })) : null,
               models.length > 0
                 ? h('div', { style: S.row },
                     h('input', {
@@ -505,7 +589,13 @@ window.__ModuleLoader__.load({
                       )),
                       h('tbody', null, shownModels.map((m) => {
                         const isOpen = expanded === m.id;
-                        const variants = pricingByModel.get(m.id) || [];
+                        const priced = pricingByModel.get(m.id) || [];
+                        const variants = priced.length > 0
+                          ? priced
+                          : (gateway.id === 'plusvibeapi' ? [] : [{
+                              model: m.id, provider_alias: null, is_default: true, direct: true,
+                              input_rub: m.input_per_1m, output_rub: m.output_per_1m, currency: m.currency || gatewayCurrency,
+                            }]);
                         return h(React.Fragment, { key: m.id },
                           h('tr', null,
                             h('td', { style: S.td },
@@ -513,8 +603,8 @@ window.__ModuleLoader__.load({
                               m.name !== m.id ? h('div', { style: S.muted }, m.id) : null,
                             ),
                             h('td', { style: S.tdNum }, fmtContext(m.context)),
-                            h('td', { style: S.tdNum }, fmtPrice(m.input_per_1m)),
-                            h('td', { style: S.tdNum }, fmtPrice(m.output_per_1m)),
+                            h('td', { style: S.tdNum }, fmtMoney(m.input_per_1m, m.currency || gatewayCurrency)),
+                            h('td', { style: S.tdNum }, fmtMoney(m.output_per_1m, m.currency || gatewayCurrency)),
                             h('td', { style: S.tdNum },
                               m.type === 'chat'
                                 ? h('button', {
@@ -540,7 +630,10 @@ window.__ModuleLoader__.load({
                                             h('span', { style: { fontWeight: 600 } }, channelLabel(v)),
                                             v.is_default ? h('span', { style: S.muted }, ' · ' + t('channelDefault')) : null,
                                           ),
-                                          h('div', { style: S.muted }, t('channelPrices', { input: fmtRub(v.input_rub, 2), output: fmtRub(v.output_rub, 2) })),
+                                          h('div', { style: S.muted }, t('channelPrices', {
+                                            input: fmtMoney(v.input_rub, v.currency || gatewayCurrency),
+                                            output: fmtMoney(v.output_rub, v.currency || gatewayCurrency),
+                                          })),
                                         ),
                                         added
                                           ? h('span', { style: S.ok }, t('channelAlready'))
@@ -567,7 +660,7 @@ window.__ModuleLoader__.load({
             )
           : null,
 
-        configured
+        configured && caps.search
           ? h('section', { style: S.card },
               h('h2', { style: S.h2 }, t('searchTitle')),
               h('p', { style: S.hint }, t('searchHint')),
@@ -612,7 +705,11 @@ window.__ModuleLoader__.load({
             )
           : null,
 
-        h('p', { style: S.hint }, t('footer')),
+        h('p', { style: S.hint }, t('footer'), ' ',
+          gateway.docs
+            ? h('a', { href: gateway.docs, target: '_blank', rel: 'noreferrer noopener', style: S.link }, gateway.docs)
+            : 'plusvibeapi.ru/docs',
+        ),
       );
     }
 

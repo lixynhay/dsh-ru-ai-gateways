@@ -1,7 +1,7 @@
 {
   "meta": {
     "title": "PlusVibeAPI",
-    "description": "Глубокая интеграция с plusvibeapi.ru: инструменты API, провайдеры веб-поиска и извлечения страниц PlusVibeAPI, панель настроек с балансом, расходами и ценами моделей.",
+    "description": "Интеграция с PlusVibeAPI, KodikRouter, AITunnel, ProxyAPI, Polza.ai и RouterAI: каталоги моделей с ценами, добавление моделей в DSH, панель настроек и API-инструменты PlusVibeAPI.",
     "detail": "docs/DETAIL.md"
   }
 }

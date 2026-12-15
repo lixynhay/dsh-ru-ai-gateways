@@ -1,5 +1,6 @@
 /**
- * Host half of @local/dsh-plusvibeapi — deep PlusVibeAPI (plusvibeapi.ru) integration for DeepSeek Harness.
+ * Host half of @local/dsh-plusvibeapi — multi-gateway integration for DeepSeek Harness.
+ * Gateways: PlusVibeAPI, KodikRouter, AITunnel, ProxyAPI, Polza.ai and RouterAI.
  *
  * - Model-facing tools under `plusvibe_*` (balance, usage, models, pricing, web search, web extract, images).
  * - Web providers registered into `ctx.web` under id `plusvibe` (search + fetch/extract).
@@ -17,6 +18,51 @@ const ROUTE_PREFIX = '/plusvibe-api';
 const SEARCH_MODES = ['turbo', 'base', 'pro', 'summary'];
 const MAX_BODY_BYTES = 64 * 1024;
 const MODELS_CACHE_MS = 10 * 60 * 1000;
+const DEFAULT_PROVIDER = 'plusvibeapi';
+
+/**
+ * Every integration is an OpenAI-compatible chat gateway plus a public (or
+ * key-authenticated) model catalog. Only PlusVibeAPI exposes web search and
+ * per-request usage in this plugin; the other gateways still get their own
+ * DSH provider route and credential.
+ */
+const PROVIDERS = {
+  plusvibeapi: {
+    id: 'plusvibeapi', label: 'PlusVibeAPI', docs: 'https://plusvibeapi.ru/docs',
+    keyRef: 'PLUSVIBEAPI_API_KEY', route: 'plusvibeapi', currency: 'RUB',
+    capabilities: { balance: true, usage: true, search: true },
+  },
+  kodikrouter: {
+    id: 'kodikrouter', label: 'KodikRouter', docs: 'https://kodikrouter.ru/docs',
+    keyRef: 'KODIKROUTER_API_KEY', route: 'kodikrouter',
+    apiBase: 'https://api.kodikrouter.ru/v1', currency: 'USD',
+    capabilities: { balance: false, usage: false, search: false },
+  },
+  aitunnel: {
+    id: 'aitunnel', label: 'AITunnel', docs: 'https://aitunnel.ru/docs',
+    keyRef: 'AITUNNEL_API_KEY', route: 'aitunnel',
+    apiBase: 'https://api.aitunnel.ru/v1', currency: 'RUB',
+    capabilities: { balance: true, usage: false, search: false },
+  },
+  proxyapi: {
+    id: 'proxyapi', label: 'ProxyAPI', docs: 'https://proxyapi.ru/docs',
+    keyRef: 'PROXYAPI_API_KEY', route: 'proxyapi',
+    apiBase: 'https://api.proxyapi.ru/v1', currency: 'RUB',
+    capabilities: { balance: true, usage: false, search: false },
+  },
+  polza: {
+    id: 'polza', label: 'Polza.ai', docs: 'https://polza.ai/docs',
+    keyRef: 'POLZA_API_KEY', route: 'polza',
+    apiBase: 'https://polza.ai/api/v1', currency: 'RUB',
+    capabilities: { balance: true, usage: false, search: false },
+  },
+  routerai: {
+    id: 'routerai', label: 'RouterAI', docs: 'https://routerai.ru/docs',
+    keyRef: 'ROUTERAI_API_KEY', route: 'routerai',
+    apiBase: 'https://routerai.ru/api/v1', currency: 'RUB',
+    capabilities: { balance: false, usage: false, search: false },
+  },
+};
 
 /** Read a config value that may be a plain value or a live schema reference. */
 function readConfig(config, key, fallback) {
@@ -88,7 +134,7 @@ class PlusVibeError extends Error {
   }
 }
 
-function toApiError(status, data, text) {
+function toApiError(status, data, text, label = 'PlusVibeAPI') {
   const err = data && typeof data === 'object' ? data.error : undefined;
   let message;
   let code;
@@ -100,10 +146,14 @@ function toApiError(status, data, text) {
   if (!message && data && typeof data === 'object' && typeof data.message === 'string') message = data.message;
   if (!message) message = typeof text === 'string' && text.trim() !== '' ? text.trim().slice(0, 200) : `HTTP ${status}`;
   let hint = '';
-  if (status === 401 || status === 403) hint = ' Check the PlusVibeAPI key in Settings → PlusVibe.';
-  else if (status === 402) hint = ' Top up the PlusVibeAPI balance in your dashboard.';
-  else if (status === 429) hint = ' Rate limited by PlusVibeAPI; retry shortly.';
-  return new PlusVibeError(`PlusVibeAPI ${status}: ${message}.${hint}`, status, code);
+  if (status === 401 || status === 403) hint = label === 'PlusVibeAPI'
+    ? ' Check the PlusVibeAPI key in Settings → PlusVibe.'
+    : ` Check the ${label} key in Settings → ${label}.`;
+  else if (status === 402) hint = label === 'PlusVibeAPI'
+    ? ' Top up the PlusVibeAPI balance in your dashboard.'
+    : ` Top up the ${label} balance in your dashboard.`;
+  else if (status === 429) hint = ` Rate limited by ${label}; retry shortly.`;
+  return new PlusVibeError(`${label} ${status}: ${message}.${hint}`, status, code);
 }
 
 /**
@@ -113,13 +163,42 @@ function toApiError(status, data, text) {
  * @param {string} path
  * @param {{method?: string, query?: Record<string, unknown>, body?: unknown, signal?: AbortSignal}} [options]
  */
-async function request(ctx, cfg, path, options = {}) {
+function providerRuntime(cfg, provider) {
+  return provider.id === 'plusvibeapi' ? { ...provider, apiBase: cfg.baseURL, keyRef: cfg.keyRef } : provider;
+}
+
+/** OpenAI clients need the /v1 root; PlusVibe's REST base is the site root. */
+function providerRouteBase(provider) {
+  const base = provider.apiBase.replace(/\/+$/, '');
+  return provider.id === 'plusvibeapi' && !/\/v1$/.test(base) ? `${base}/v1` : base;
+}
+
+function publicProvider(cfg, provider) {
+  const runtime = providerRuntime(cfg, provider);
+  return {
+    id: runtime.id, label: runtime.label, docs: runtime.docs, keyRef: runtime.keyRef,
+    route: runtime.route, currency: runtime.currency, capabilities: runtime.capabilities,
+  };
+}
+
+function providerList(cfg) {
+  return Object.values(PROVIDERS).map(provider => publicProvider(cfg, provider));
+}
+
+function providerById(cfg, id) {
+  const provider = id ? PROVIDERS[id] : PROVIDERS[DEFAULT_PROVIDER];
+  return provider ? providerRuntime(cfg, provider) : undefined;
+}
+
+/** Authenticated JSON request to any configured gateway (absolute paths win over apiBase). */
+async function providerRequest(ctx, provider, path, options = {}) {
   const { method = 'GET', query, body, signal } = options;
-  const key = await resolveKey(ctx, cfg);
+  const key = await resolveKey(ctx, provider);
   if (!key) {
-    throw new PlusVibeError(`PlusVibeAPI: no API key. Add it in Settings → PlusVibe or set ${cfg.keyRef}.`);
+    const where = provider.id === 'plusvibeapi' ? 'Settings → PlusVibe' : `Settings → ${provider.label}`;
+    throw new PlusVibeError(`${provider.label}: no API key. Add it in ${where} or set ${provider.keyRef}.`);
   }
-  const url = new URL(`${cfg.baseURL}${path}`);
+  const url = /^https?:\/\//.test(path) ? new URL(path) : new URL(`${provider.apiBase}${path}`);
   for (const [name, value] of Object.entries(query ?? {})) {
     if (value !== undefined && value !== null && value !== '') url.searchParams.set(name, String(value));
   }
@@ -137,7 +216,7 @@ async function request(ctx, cfg, path, options = {}) {
     });
   } catch (error) {
     if (error?.name === 'AbortError') throw error;
-    throw new PlusVibeError(`PlusVibeAPI request failed (${method} ${path}): ${messageOf(error?.cause ?? error)}`);
+    throw new PlusVibeError(`${provider.label} request failed (${method} ${path}): ${messageOf(error?.cause ?? error)}`);
   }
   const text = await response.text();
   let data;
@@ -146,17 +225,26 @@ async function request(ctx, cfg, path, options = {}) {
   } catch {
     data = undefined;
   }
-  if (!response.ok) throw toApiError(response.status, data, text);
-  if (data === undefined) throw new PlusVibeError(`PlusVibeAPI returned a non-JSON response (HTTP ${response.status}).`);
+  if (!response.ok) throw toApiError(response.status, data, text, provider.label);
+  if (data === undefined) throw new PlusVibeError(`${provider.label} returned a non-JSON response (HTTP ${response.status}).`);
   return data;
+}
+
+/** PlusVibeAPI wrapper kept for the tools, web providers and existing tests. */
+async function request(ctx, cfg, path, options = {}) {
+  return providerRequest(ctx, providerRuntime(cfg, PROVIDERS.plusvibeapi), path, options);
 }
 
 /** /v1/models and /v1/pricing change rarely; the panel re-reads them on every load. */
 async function cachedRequest(ctx, cfg, path, cache, force = false) {
-  const id = `${cfg.baseURL}\n${cfg.keyRef}\n${path}`;
+  return cachedProviderRequest(ctx, providerRuntime(cfg, PROVIDERS.plusvibeapi), path, cache, force);
+}
+
+async function cachedProviderRequest(ctx, provider, path, cache, force = false) {
+  const id = `${provider.id}\n${provider.apiBase}\n${provider.keyRef}\n${path}`;
   const hit = cache.get(id);
   if (!force && hit && Date.now() - hit.at < MODELS_CACHE_MS) return hit.data;
-  const data = await request(ctx, cfg, path);
+  const data = await providerRequest(ctx, provider, path);
   cache.set(id, { at: Date.now(), data });
   return data;
 }
@@ -225,16 +313,16 @@ function llmPiAiRow(editor) {
   return editor.entries().find(entry => entry?.options?.id === 'llm-pi-ai');
 }
 
-function plusVibeRouteModels(config) {
-  const models = config?.providers?.plusvibeapi?.models;
+function routeModels(config, routeId) {
+  const models = config?.providers?.[routeId]?.models;
   if (!Array.isArray(models)) return [];
   return models
     .filter(model => model && typeof model === 'object' && typeof model.id === 'string' && model.id !== '')
     .map(model => ({ id: model.id, name: typeof model.name === 'string' && model.name !== '' ? model.name : model.id }));
 }
 
-/** Read-only snapshot of the `plusvibeapi` model route for the settings panel. */
-function dshModelInfo(ctx) {
+/** Read-only snapshot of one provider's model route for the settings panel. */
+function dshModelInfo(ctx, provider = PROVIDERS[DEFAULT_PROVIDER]) {
   const info = { canEdit: false, models: [] };
   const editor = configEditorService(ctx);
   if (!editor || typeof editor.edit !== 'function') {
@@ -248,7 +336,7 @@ function dshModelInfo(ctx) {
       return info;
     }
     info.canEdit = true;
-    info.models = plusVibeRouteModels(row.options?.config);
+    info.models = routeModels(row.options?.config, provider.route);
   } catch (error) {
     info.reason = messageOf(error);
   }
@@ -272,61 +360,224 @@ function dshModelEntry(model, variant) {
   return entry;
 }
 
+function modelRecord(id, name, values = {}) {
+  return {
+    id,
+    name: name || id,
+    type: 'chat',
+    context: values.context ?? null,
+    max_output: values.max_output ?? null,
+    input_modalities: Array.isArray(values.input_modalities) ? values.input_modalities : [],
+    output_modalities: Array.isArray(values.output_modalities) ? values.output_modalities : [],
+    input_per_1m: finite(values.input_per_1m),
+    output_per_1m: finite(values.output_per_1m),
+    currency: values.currency,
+  };
+}
+
+const PROXY_NON_CHAT = /embedding|embed-|tts|whisper|speech|audio|transcri|image|dall-e|imagen|sora|video|moderation|rerank|realtime/i;
+
 /**
- * Add one channel of a PlusVibeAPI model to the `plusvibeapi` route via the DSH config editor.
- * The editor validates the new config, writes the profile patch and reconciles the live route.
+ * Normalize each gateway's catalog to one small shape. Only chat models make
+ * sense in the DSH model picker, so everything else is dropped here.
  */
-async function addDshModel(ctx, cfg, modelId, channel, cache = new Map()) {
+function catalogModels(provider, payload) {
+  if (provider.id === 'plusvibeapi') {
+    return (Array.isArray(payload?.data) ? payload.data : []).map(compactModel);
+  }
+  if (provider.id === 'kodikrouter') {
+    return (Array.isArray(payload?.data) ? payload.data : [])
+      .filter((m) => {
+        if (!m || typeof m.id !== 'string') return false;
+        const surfaces = Array.isArray(m.api_surfaces) ? m.api_surfaces : (m.api_surface ? [m.api_surface] : null);
+        return !surfaces || surfaces.includes('chat');
+      })
+      .map((m) => modelRecord(m.id, m.name, {
+        context: m.context_window ?? m.context_length,
+        max_output: m.max_completion_tokens ?? m.max_output_tokens,
+        input_modalities: m.input_modalities,
+        output_modalities: m.output_modalities,
+        input_per_1m: m.input_price_per_1m ?? m.pricing?.prompt ?? m.input_price,
+        output_per_1m: m.output_price_per_1m ?? m.pricing?.completion ?? m.output_price,
+        currency: m.price_currency || provider.currency,
+      }));
+  }
+  if (provider.id === 'aitunnel') {
+    return Object.entries(payload && typeof payload === 'object' ? payload : {})
+      .filter(([, m]) => m && typeof m === 'object' && !Array.isArray(m)
+        && (!Array.isArray(m.modalities?.output) || m.modalities.output.includes('text')))
+      .map(([id, m]) => modelRecord(id, id, {
+        context: m.context_size,
+        max_output: m.max_output,
+        input_modalities: m.modalities?.input,
+        output_modalities: m.modalities?.output,
+        input_per_1m: m.prompt_cost,
+        output_per_1m: m.completion_cost,
+        currency: provider.currency,
+      }));
+  }
+  if (provider.id === 'polza') {
+    return (Array.isArray(payload?.data) ? payload.data : [])
+      .filter((m) => m && m.type === 'chat' && typeof m.id === 'string')
+      .map((m) => {
+        const top = m.top_provider && typeof m.top_provider === 'object' ? m.top_provider : {};
+        const pricing = top.pricing && typeof top.pricing === 'object' ? top.pricing : {};
+        return modelRecord(m.id, m.name, {
+          context: m.context_length ?? top.context_length,
+          max_output: m.max_completion_tokens ?? top.max_completion_tokens,
+          input_modalities: m.architecture?.input_modalities,
+          output_modalities: m.architecture?.output_modalities,
+          input_per_1m: pricing.prompt_per_million,
+          output_per_1m: pricing.completion_per_million,
+          currency: pricing.currency || provider.currency,
+        });
+      });
+  }
+  if (provider.id === 'routerai') {
+    return (Array.isArray(payload?.data) ? payload.data : [])
+      .filter((m) => {
+        if (!m || typeof m.id !== 'string') return false;
+        const out = Array.isArray(m.architecture?.output_modalities) ? m.architecture.output_modalities : [];
+        return out.includes('text') && !out.some((v) => ['image', 'audio', 'video', 'speech', 'embeddings'].includes(v));
+      })
+      .map((m) => modelRecord(m.id, m.name, {
+        context: m.context_length,
+        max_output: m.max_completion_tokens,
+        input_modalities: m.architecture?.input_modalities,
+        output_modalities: m.architecture?.output_modalities,
+        input_per_1m: perMillion(m.pricing?.prompt),
+        output_per_1m: perMillion(m.pricing?.completion),
+        currency: provider.currency,
+      }));
+  }
+  // ProxyAPI's /v1/models only returns ids; its public catalog has the richer
+  // cards. Keep this list useful by dropping the obvious non-chat families.
+  return (Array.isArray(payload?.data) ? payload.data : [])
+    .filter((m) => m && typeof m.id === 'string' && (m.type === undefined || m.type === 'chat') && !PROXY_NON_CHAT.test(m.id))
+    .map((m) => modelRecord(m.id, m.display_name ?? m.name, {
+      context: m.context_length ?? m.context_window,
+      max_output: m.max_output_tokens ?? m.max_completion_tokens,
+      input_modalities: m.architecture?.input_modalities,
+      output_modalities: m.architecture?.output_modalities,
+      input_per_1m: m.input_price_per_1m ?? m.pricing?.prompt,
+      output_per_1m: m.output_price_per_1m ?? m.pricing?.completion,
+      currency: provider.currency,
+    }));
+}
+
+async function loadProviderModels(ctx, provider, cache, force = false) {
+  let path = '/models';
+  if (provider.id === 'plusvibeapi') path = '/v1/models';
+  else if (provider.id === 'aitunnel') path = 'https://api.aitunnel.ru/public/aitunnel/models/chat';
+  const payload = await cachedProviderRequest(ctx, provider, path, cache, force);
+  return catalogModels(provider, payload);
+}
+
+async function providerBalance(ctx, provider) {
+  if (!provider.capabilities.balance) return undefined;
+  if (provider.id === 'plusvibeapi') {
+    const b = await providerRequest(ctx, provider, '/v1/balance') ?? {};
+    const amount = finite(b.balance_rub ?? b.balance) ?? 0;
+    return {
+      amount, balance_rub: amount, currency: b.currency ?? 'RUB',
+      allowance: finite(b.allowance), is_team_member: !!b.is_team_member,
+    };
+  }
+  if (provider.id === 'aitunnel') {
+    const b = await providerRequest(ctx, provider, '/aitunnel/balance') ?? {};
+    return { amount: finite(b.balance), currency: 'RUB', ...(finite(b.budget) !== undefined ? { budget: finite(b.budget) } : {}) };
+  }
+  if (provider.id === 'proxyapi') {
+    const b = await providerRequest(ctx, provider, 'https://api.proxyapi.ru/proxyapi/balance') ?? {};
+    return { amount: finite(b.balance), currency: 'RUB' };
+  }
+  if (provider.id === 'polza') {
+    let b;
+    try {
+      b = await providerRequest(ctx, provider, 'https://polza.ai/api/v2/balance') ?? {};
+    } catch (error) {
+      if (error?.status !== 404) throw error;
+      b = await providerRequest(ctx, provider, 'https://polza.ai/api/v1/balance') ?? {};
+    }
+    return {
+      amount: finite(b.available ?? b.amount), currency: 'RUB',
+      total: finite(b.amount), reserved: finite(b.reservedAmount), spent: finite(b.spentAmount),
+    };
+  }
+  return undefined;
+}
+
+/**
+ * Add one model (or the chosen PlusVibeAPI channel) to that gateway's DSH
+ * route. A missing route is created as a self-contained, OpenAI-compatible
+ * provider; an existing route only receives the new model entry.
+ */
+async function addDshModel(ctx, cfg, provider, modelId, channel, cache = new Map()) {
   const editor = configEditorService(ctx);
   const row = editor && typeof editor.edit === 'function' ? llmPiAiRow(editor) : undefined;
   if (!row) {
-    const error = new Error(dshModelInfo(ctx).reason ?? 'The DSH config editor is unavailable.');
+    const error = new Error(dshModelInfo(ctx, provider).reason ?? 'The DSH config editor is unavailable.');
     error.status = 503;
     throw error;
   }
 
-  const [modelsData, pricingData] = await Promise.all([
-    cachedRequest(ctx, cfg, '/v1/models', cache),
-    cachedRequest(ctx, cfg, '/v1/pricing', cache),
-  ]);
-  const rawModel = (Array.isArray(modelsData?.data) ? modelsData.data : []).find(m => m?.id === modelId);
-  if (!rawModel) {
+  const model = (await loadProviderModels(ctx, provider, cache)).find(m => m.id === modelId);
+  if (!model) {
     const error = new Error(`Unknown model: ${modelId}.`);
     error.status = 400;
     throw error;
   }
-  if (rawModel.type !== undefined && rawModel.type !== 'chat') {
+  if (model.type !== undefined && model.type !== 'chat') {
     const error = new Error('Only chat models can be added to the DSH model list.');
     error.status = 400;
     throw error;
   }
-  const rawPricing = (Array.isArray(pricingData?.data) ? pricingData.data : []).find(p => p?.model === modelId);
-  const variant = rawPricing ? compactPricing(rawPricing).variants.find(v => v.model === channel) : undefined;
-  if (!variant) {
-    const error = new Error(`Unknown channel "${channel}" for model ${modelId}.`);
-    error.status = 400;
-    throw error;
+  let variant;
+  if (provider.id === 'plusvibeapi') {
+    const pricingData = await cachedProviderRequest(ctx, provider, '/v1/pricing', cache);
+    const rawPricing = (Array.isArray(pricingData?.data) ? pricingData.data : []).find(p => p?.model === modelId);
+    variant = rawPricing ? compactPricing(rawPricing).variants.find(v => v.model === channel) : undefined;
+    if (!variant) {
+      const error = new Error(`Unknown channel "${channel}" for model ${modelId}.`);
+      error.status = 400;
+      throw error;
+    }
+  } else {
+    if (channel !== model.id) {
+      const error = new Error(`Unknown channel "${channel}" for model ${modelId}.`);
+      error.status = 400;
+      throw error;
+    }
+    variant = { model: model.id, provider_alias: null, is_default: true, direct: true, currency: model.currency };
   }
-  const entry = dshModelEntry(compactModel(rawModel), variant);
+  const entry = dshModelEntry(model, variant);
 
   let saved;
   try {
     await editor.edit(row, (current) => {
-      const providers = current?.providers;
-      const provider = providers?.plusvibeapi;
-      if (!provider || typeof provider !== 'object' || Array.isArray(provider)) {
-        const error = new Error('The plusvibeapi route is missing from the llm-pi-ai config.');
+      const providers = current?.providers && typeof current.providers === 'object' ? current.providers : {};
+      const routeId = provider.route;
+      const existing = providers[routeId];
+      if (existing !== undefined && (existing === null || typeof existing !== 'object' || Array.isArray(existing))) {
+        const error = new Error(`The ${routeId} route is invalid in the llm-pi-ai config.`);
         error.status = 409;
         throw error;
       }
-      const models = Array.isArray(provider.models) ? provider.models : [];
+      const route = existing ?? {
+        displayName: provider.label,
+        apiKeyEnv: provider.keyRef,
+        api: 'openai-completions',
+        baseURL: providerRouteBase(provider),
+        models: [],
+      };
+      const models = Array.isArray(route.models) ? route.models : [];
       const duplicate = models.find(m => m?.id === channel);
       if (duplicate) {
         saved = { already: true, entry: duplicate };
         return current;
       }
       saved = { already: false, entry };
-      return { ...current, providers: { ...providers, plusvibeapi: { ...provider, models: [...models, entry] } } };
+      return { ...current, providers: { ...providers, [routeId]: { ...route, models: [...models, entry] } } };
     });
   } catch (error) {
     const wrapped = new Error(`Could not update the DSH model list: ${messageOf(error)}`);
@@ -334,8 +585,8 @@ async function addDshModel(ctx, cfg, modelId, channel, cache = new Map()) {
     throw wrapped;
   }
 
-  const fresh = dshModelInfo(ctx);
-  const added = fresh.models.find(m => m.id === channel);
+  const fresh = dshModelInfo(ctx, provider);
+  const added = fresh.models.find(m => m.id === entry.id);
   if (!saved?.already && !added) {
     const error = new Error('The model was not saved to the DSH config.');
     error.status = 500;
@@ -605,20 +856,48 @@ function buildFetchProvider(ctx, cfg) {
   };
 }
 
-async function getOverview(ctx, cfg, { cache = new Map(), refresh = false } = {}) {
-  const key = await describeKey(ctx, cfg);
-  const dsh = dshModelInfo(ctx);
-  if (!key.configured) return { key, dsh };
+async function getOverview(ctx, cfg, { cache = new Map(), refresh = false, providerId = DEFAULT_PROVIDER } = {}) {
+  const provider = providerById(cfg, providerId);
+  if (!provider) {
+    const error = new Error(`Unknown provider: ${providerId}.`);
+    error.status = 400;
+    throw error;
+  }
+  const key = await describeKey(ctx, provider);
+  const dsh = dshModelInfo(ctx, provider);
+  const out = { provider: publicProvider(cfg, provider), providers: providerList(cfg), key, dsh };
+  if (!key.configured) return out;
+
+  if (provider.id !== 'plusvibeapi') {
+    const [models, balance] = await Promise.allSettled([
+      loadProviderModels(ctx, provider, cache, refresh),
+      provider.capabilities.balance ? providerBalance(ctx, provider) : Promise.resolve(undefined),
+    ]);
+    if (models.status === 'fulfilled') {
+      out.models = models.value;
+      const known = new Set(out.models.map(model => model.id));
+      out.dsh.models = out.dsh.models.map(model => known.has(model.id) ? model : { ...model, stale: true });
+    } else {
+      out.modelsError = messageOf(models.reason);
+    }
+    if (balance.status === 'fulfilled') {
+      if (balance.value !== undefined) out.balance = balance.value;
+    } else {
+      out.balanceError = messageOf(balance.reason);
+    }
+    return out;
+  }
+
   const [balance, usage, models, pricing] = await Promise.allSettled([
     request(ctx, cfg, '/v1/balance'),
     request(ctx, cfg, '/v1/generations', { query: { page: 1, limit: 8 } }),
     cachedRequest(ctx, cfg, '/v1/models', cache, refresh),
     cachedRequest(ctx, cfg, '/v1/pricing', cache, refresh),
   ]);
-  const out = { key, dsh };
   if (balance.status === 'fulfilled') {
     const b = balance.value ?? {};
     out.balance = {
+      amount: finite(b.balance_rub ?? b.balance) ?? 0,
       balance_rub: finite(b.balance_rub ?? b.balance) ?? 0,
       currency: b.currency ?? 'RUB',
       allowance: finite(b.allowance),
@@ -690,22 +969,37 @@ function createRouteHandler(ctx, cfg, cache) {
       const url = new URL(req.url ?? '/', 'http://localhost');
       const sub = url.pathname.slice(ROUTE_PREFIX.length) || '/';
       const method = (req.method ?? 'GET').toUpperCase();
+      const pickProvider = (body) => {
+        const raw = [url.searchParams.get('provider'), body?.provider]
+          .find(value => typeof value === 'string' && value.trim() !== '');
+        const provider = providerById(cfg, raw ? raw.trim() : undefined);
+        if (!provider) {
+          const error = new Error(`Unknown provider: ${raw}.`);
+          error.status = 400;
+          throw error;
+        }
+        return provider;
+      };
 
       if (sub === '/overview' && method === 'GET') {
-        return sendJson(res, 200, await getOverview(ctx, cfg, { cache, refresh: url.searchParams.get('refresh') === '1' }));
+        const provider = pickProvider(undefined);
+        const refresh = url.searchParams.get('refresh') === '1';
+        return sendJson(res, 200, await getOverview(ctx, cfg, { cache, refresh, providerId: provider.id }));
       }
 
       if (sub === '/models' && method === 'POST') {
         const body = await readJsonBody(req);
+        const provider = pickProvider(body);
         const modelId = typeof body?.model === 'string' ? body.model.trim() : '';
         const channel = typeof body?.channel === 'string' ? body.channel.trim() : '';
         if (modelId === '' || channel === '') return sendJson(res, 400, { error: 'Both model and channel are required.' });
         if (modelId.length > 200 || channel.length > 300) return sendJson(res, 400, { error: 'model or channel is too long.' });
-        return sendJson(res, 200, await addDshModel(ctx, cfg, modelId, channel, cache));
+        return sendJson(res, 200, await addDshModel(ctx, cfg, provider, modelId, channel, cache));
       }
 
       if (sub === '/key' && method === 'POST') {
         const body = await readJsonBody(req);
+        const provider = pickProvider(body);
         const value = typeof body?.value === 'string' ? body.value.trim() : '';
         if (value === '') return sendJson(res, 400, { error: 'API key is required.' });
         if (/\s/.test(value) || value.length > 512) return sendJson(res, 400, { error: 'API key is malformed.' });
@@ -713,19 +1007,20 @@ function createRouteHandler(ctx, cfg, cache) {
         if (!credentials || typeof credentials.set !== 'function') {
           return sendJson(res, 503, { error: 'The DSH credential store is unavailable.' });
         }
-        await credentials.set(cfg.keyRef, value);
+        await credentials.set(provider.keyRef, value);
         cache.clear();
-        return sendJson(res, 200, { ok: true, key: await describeKey(ctx, cfg) });
+        return sendJson(res, 200, { ok: true, key: await describeKey(ctx, provider) });
       }
 
       if (sub === '/key' && method === 'DELETE') {
+        const provider = pickProvider();
         const credentials = credentialService(ctx);
         if (!credentials || typeof credentials.unset !== 'function') {
           return sendJson(res, 503, { error: 'The DSH credential store is unavailable.' });
         }
-        await credentials.unset(cfg.keyRef);
+        await credentials.unset(provider.keyRef);
         cache.clear();
-        return sendJson(res, 200, { ok: true, key: await describeKey(ctx, cfg) });
+        return sendJson(res, 200, { ok: true, key: await describeKey(ctx, provider) });
       }
 
       if (sub === '/search' && method === 'POST') {
