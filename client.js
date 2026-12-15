@@ -265,6 +265,7 @@ window.__ModuleLoader__.load({
     };
 
     const S = {
+      mainRoot: { height: '100%', minHeight: 0, overflowY: 'auto', overflowX: 'hidden', boxSizing: 'border-box', padding: '20px clamp(16px, 4vw, 32px) 0', scrollbarGutter: 'stable' },
       page: { maxWidth: 840, margin: '0 auto', padding: '4px 0 36px', display: 'flex', flexDirection: 'column', gap: 14, color: 'var(--dsw-alias-label-primary)', fontSize: 13, lineHeight: 1.5 },
       header: { display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' },
       h1: { margin: 0, fontSize: 20, fontWeight: 600, letterSpacing: '-0.01em' },
@@ -1135,6 +1136,13 @@ window.__ModuleLoader__.load({
       );
     }
 
+    // The host renders a plugin's `main` entry as a direct child of a clipped
+    // flex column. Entry pages own their scroll container, so the panel needs
+    // this wrapper or everything below the first screen is cut off.
+    function MainView(props = {}) {
+      return h('div', { style: S.mainRoot }, h(Panel, { t: props.t }));
+    }
+
     function NavIcon(props) {
       const size = props?.size ?? 16;
       return h('svg', { width: size, height: size, viewBox: '0 0 24 24', fill: 'none', 'aria-hidden': true, style: { display: 'block' } },
@@ -1184,7 +1192,7 @@ window.__ModuleLoader__.load({
           label: () => t('nav'),
           locale: NS,
           inject: () => ({ t }),
-        }, (owner = {}) => h(Panel, { t: owner.t || t })));
+        }, (owner = {}) => h(MainView, { t: owner.t || t })));
       },
     };
   },

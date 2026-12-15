@@ -55,4 +55,8 @@ test('client half: factory, dictionaries and slot registrations', () => {
   const main = registrations[3].component({ t: (key) => key });
   assert.equal(typeof panel, 'object');
   assert.equal(typeof main[0], 'function');
+  const mainRoot = main[0]({ t: (key) => key });
+  assert.equal(mainRoot[0], 'div');
+  assert.equal(mainRoot[1].style.height, '100%');
+  assert.equal(mainRoot[1].style.overflowY, 'auto');
 });
