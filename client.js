@@ -1182,9 +1182,7 @@ window.__ModuleLoader__.load({
           label: () => t('menuLabel'),
           locale: NS,
           inject: () => ({ t }),
-        }, (owner = {}) => h('span', {
-          style: { display: 'inline-flex', alignItems: 'center', gap: 8, minWidth: 0 },
-        }, h(NavIcon, { size: 16 }), h('span', null, owner.t ? owner.t('menuLabel') : t('menuLabel')))));
+        }, (owner = {}) => h(NavIcon, { size: 16 })));
 
         ctx.slots.inject('main', () => ctx.slots.register({
           name: 'main',

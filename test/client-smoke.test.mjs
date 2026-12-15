@@ -53,7 +53,9 @@ test('client half: factory, dictionaries and slot registrations', () => {
   const panel = registrations[1].component({ t: (key) => key });
   assert.equal(typeof panel, 'object');
   const sidebar = registrations[2].component({ t: (key) => key });
-  assert.equal(sidebar[0], 'span');
+  assert.equal(typeof sidebar[0], 'function');
+  assert.equal(sidebar[1].size, 16);
+  assert.equal(sidebar[1].children, undefined);
   const main = registrations[3].component({ t: (key) => key });
   assert.equal(typeof panel, 'object');
   assert.equal(typeof main[0], 'function');
