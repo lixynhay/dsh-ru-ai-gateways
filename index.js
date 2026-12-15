@@ -606,6 +606,9 @@ async function verifyProviderCandidate(ctx, provider, candidate) {
     try {
       balance = await providerBalance(ctx, provider, candidate);
     } catch (error) {
+      // A catalog may be public while the key is not. An auth rejection from
+      // the authenticated balance call still means the key is invalid.
+      if (error?.status === 401 || error?.status === 403) throw error;
       balanceError = messageOf(error);
     }
   }

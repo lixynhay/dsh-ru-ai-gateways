@@ -734,6 +734,34 @@ test('onboarding: first run is exposed and verification uses the candidate key w
   }
 });
 
+test('onboarding: an auth failure from the balance call rejects a key even when the catalog is public', async () => {
+  const h = makeHarness(undefined, { editor: makeEditor([]) });
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = async (input) => {
+    const pathname = new URL(String(input)).pathname;
+    if (pathname.includes('/public/aitunnel/models/chat')) {
+      return new Response(JSON.stringify({ 'test-model': { modalities: { output: ['text'] } } }), {
+        status: 200, headers: { 'content-type': 'application/json' },
+      });
+    }
+    if (pathname.includes('/aitunnel/balance')) {
+      return new Response(JSON.stringify({ error: { message: 'bad key' } }), {
+        status: 401, headers: { 'content-type': 'application/json' },
+      });
+    }
+    throw new Error('unexpected request ' + pathname);
+  };
+  try {
+    const rejected = await invoke(h.routes[0], 'POST', '/ru-ai-gateways-api/onboarding/verify', {
+      provider: 'aitunnel', value: 'sk-bad',
+    });
+    assert.equal(rejected.status, 401);
+    assert.match(rejected.body.error, /AITunnel/);
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+});
+
 test('onboarding: complete saves multiple keys, adds a model and records the flag', async () => {
   const editor = makeEditor([]);
   const h = makeHarness(undefined, { editor });
