@@ -1,20 +1,22 @@
 /**
- * Host half of @local/dsh-plusvibeapi — multi-gateway integration for DeepSeek Harness.
+ * Host half of @local/dsh-ru-ai-gateways — multi-gateway integration for DeepSeek Harness.
  * Gateways: PlusVibeAPI, KodikRouter, AITunnel, ProxyAPI, Polza.ai and RouterAI.
  *
  * - Model-facing tools under `plusvibe_*` (balance, usage, models, pricing, web search, web extract, images).
  * - Web providers registered into `ctx.web` under id `plusvibe` (search + fetch/extract).
- * - A small JSON API under `/plusvibe-api` for the settings dashboard (client half).
+ * - A small JSON API under `/ru-ai-gateways-api` for the main-menu panel (client half).
  *
  * No npm dependencies: only globals (fetch, URL) and the DSH host services.
  */
 
-export const name = 'plusvibe';
+export const name = 'ru-ai-gateways';
 export const inject = ['tools'];
 
 const DEFAULT_BASE_URL = 'https://plusvibeapi.ru';
 const DEFAULT_KEY_REF = 'PLUSVIBEAPI_API_KEY';
-const ROUTE_PREFIX = '/plusvibe-api';
+const ROUTE_PREFIX = '/ru-ai-gateways-api';
+const LEGACY_ROUTE_PREFIX = '/plusvibe-api';
+const UI_NAME = 'RU AI Gateways';
 const SEARCH_MODES = ['turbo', 'base', 'pro', 'summary'];
 const MAX_BODY_BYTES = 64 * 1024;
 const MODELS_CACHE_MS = 10 * 60 * 1000;
@@ -77,6 +79,7 @@ function normalizeConfig(config) {
     baseURL: String(readConfig(config, 'baseURL', DEFAULT_BASE_URL)).replace(/\/+$/, ''),
     keyRef: String(readConfig(config, 'keyRef', DEFAULT_KEY_REF)),
     searchMode: SEARCH_MODES.includes(mode) ? mode : 'turbo',
+    onboardingCompleted: readConfig(config, 'onboarding_completed', false) === true,
   };
 }
 
@@ -146,9 +149,7 @@ function toApiError(status, data, text, label = 'PlusVibeAPI') {
   if (!message && data && typeof data === 'object' && typeof data.message === 'string') message = data.message;
   if (!message) message = typeof text === 'string' && text.trim() !== '' ? text.trim().slice(0, 200) : `HTTP ${status}`;
   let hint = '';
-  if (status === 401 || status === 403) hint = label === 'PlusVibeAPI'
-    ? ' Check the PlusVibeAPI key in Settings → PlusVibe.'
-    : ` Check the ${label} key in Settings → ${label}.`;
+  if (status === 401 || status === 403) hint = ` Check the ${label} key in ${UI_NAME} → ${label}.`;
   else if (status === 402) hint = label === 'PlusVibeAPI'
     ? ' Top up the PlusVibeAPI balance in your dashboard.'
     : ` Top up the ${label} balance in your dashboard.`;
@@ -161,7 +162,7 @@ function toApiError(status, data, text, label = 'PlusVibeAPI') {
  * @param {object} ctx host context
  * @param {{baseURL: string, keyRef: string}} cfg
  * @param {string} path
- * @param {{method?: string, query?: Record<string, unknown>, body?: unknown, signal?: AbortSignal}} [options]
+ * @param {{method?: string, query?: Record<string, unknown>, body?: unknown, signal?: AbortSignal, apiKey?: string}} [options]
  */
 function providerRuntime(cfg, provider) {
   return provider.id === 'plusvibeapi' ? { ...provider, apiBase: cfg.baseURL, keyRef: cfg.keyRef } : provider;
@@ -192,11 +193,10 @@ function providerById(cfg, id) {
 
 /** Authenticated JSON request to any configured gateway (absolute paths win over apiBase). */
 async function providerRequest(ctx, provider, path, options = {}) {
-  const { method = 'GET', query, body, signal } = options;
-  const key = await resolveKey(ctx, provider);
+  const { method = 'GET', query, body, signal, apiKey } = options;
+  const key = apiKey || await resolveKey(ctx, provider);
   if (!key) {
-    const where = provider.id === 'plusvibeapi' ? 'Settings → PlusVibe' : `Settings → ${provider.label}`;
-    throw new PlusVibeError(`${provider.label}: no API key. Add it in ${where} or set ${provider.keyRef}.`);
+    throw new PlusVibeError(`${provider.label}: no API key. Add it in ${UI_NAME} → ${provider.label} or set ${provider.keyRef}.`);
   }
   const url = /^https?:\/\//.test(path) ? new URL(path) : new URL(`${provider.apiBase}${path}`);
   for (const [name, value] of Object.entries(query ?? {})) {
@@ -306,6 +306,33 @@ function compactPricing(entry) {
 /** The DSH config editor owns the profile patch; it may be absent in headless hosts. */
 function configEditorService(ctx) {
   return typeof ctx.get === 'function' ? ctx.get('configEditor') : undefined;
+}
+
+async function onboardingStatus(ctx, cfg) {
+  const completed = cfg.onboardingCompleted === true;
+  let hasAnyKey = false;
+  for (const provider of Object.values(PROVIDERS)) {
+    if (await resolveKey(ctx, providerRuntime(cfg, provider))) {
+      hasAnyKey = true;
+      break;
+    }
+  }
+  return { completed, hasAnyKey, needed: !completed || !hasAnyKey };
+}
+
+/** Persist the wizard flag in this plugin row through the DSH config editor. */
+async function setOnboardingCompleted(ctx, value) {
+  const editor = configEditorService(ctx);
+  const entry = ctx.fiber?.entry
+    ?? (typeof editor?.entries === 'function'
+      ? editor.entries().find(row => row?.options?.id === 'ru-ai-gateways')
+      : undefined);
+  if (!editor || typeof editor.edit !== 'function' || !entry) {
+    const error = new Error('The DSH config editor is unavailable; onboarding state was not saved.');
+    error.status = 503;
+    throw error;
+  }
+  await editor.edit(entry, current => ({ ...(current && typeof current === 'object' ? current : {}), onboarding_completed: value === true }));
 }
 
 function llmPiAiRow(editor) {
@@ -473,10 +500,75 @@ async function loadProviderModels(ctx, provider, cache, force = false) {
   return catalogModels(provider, payload);
 }
 
-async function providerBalance(ctx, provider) {
+async function loadCandidateModels(ctx, provider, candidate) {
+  let path = '/models';
+  if (provider.id === 'plusvibeapi') path = '/v1/models';
+  else if (provider.id === 'aitunnel') path = 'https://api.aitunnel.ru/public/aitunnel/models/chat';
+  const payload = await providerRequest(ctx, provider, path, { apiKey: candidate });
+  return catalogModels(provider, payload);
+}
+
+/**
+ * Verify a key before it is stored. The candidate key is used directly, never
+ * read from or written to the credential store. Balance errors are reported
+ * separately: a reachable catalog is enough to accept the key.
+ */
+async function verifyProviderCandidate(ctx, provider, candidate) {
+  const models = await loadCandidateModels(ctx, provider, candidate);
+  const chats = models.filter(model => model.type === undefined || model.type === 'chat');
+  const suggestions = [];
+  if (provider.id === 'plusvibeapi') {
+    let pricing;
+    try {
+      pricing = await providerRequest(ctx, provider, '/v1/pricing', { apiKey: candidate });
+    } catch {
+      pricing = undefined;
+    }
+    for (const model of chats.slice(0, 2)) {
+      const raw = (Array.isArray(pricing?.data) ? pricing.data : []).find(item => item?.model === model.id);
+      const variants = raw ? compactPricing(raw).variants : [];
+      const variant = variants.find(v => v.is_default) ?? variants[0];
+      if (!variant) continue;
+      const alias = channelAlias(model.id, variant);
+      suggestions.push({
+        provider: provider.id, model: model.id, channel: variant.model,
+        name: variant.is_default ? model.name : (alias ? `${model.name} · ${alias}` : model.name),
+        context: model.context, max_output: model.max_output,
+      });
+    }
+  } else {
+    for (const model of chats.slice(0, 2)) {
+      suggestions.push({
+        provider: provider.id, model: model.id, channel: model.id, name: model.name,
+        context: model.context, max_output: model.max_output,
+      });
+    }
+  }
+
+  let balance;
+  let balanceError;
+  if (provider.capabilities.balance) {
+    try {
+      balance = await providerBalance(ctx, provider, candidate);
+    } catch (error) {
+      balanceError = messageOf(error);
+    }
+  }
+  return {
+    modelCount: models.length,
+    chatModelCount: chats.length,
+    models: chats.slice(0, 5),
+    suggestions,
+    balance,
+    balanceError,
+    balanceSupported: !!provider.capabilities.balance,
+  };
+}
+
+async function providerBalance(ctx, provider, apiKey) {
   if (!provider.capabilities.balance) return undefined;
   if (provider.id === 'plusvibeapi') {
-    const b = await providerRequest(ctx, provider, '/v1/balance') ?? {};
+    const b = await providerRequest(ctx, provider, '/v1/balance', { apiKey }) ?? {};
     const amount = finite(b.balance_rub ?? b.balance) ?? 0;
     return {
       amount, balance_rub: amount, currency: b.currency ?? 'RUB',
@@ -484,20 +576,20 @@ async function providerBalance(ctx, provider) {
     };
   }
   if (provider.id === 'aitunnel') {
-    const b = await providerRequest(ctx, provider, '/aitunnel/balance') ?? {};
+    const b = await providerRequest(ctx, provider, '/aitunnel/balance', { apiKey }) ?? {};
     return { amount: finite(b.balance), currency: 'RUB', ...(finite(b.budget) !== undefined ? { budget: finite(b.budget) } : {}) };
   }
   if (provider.id === 'proxyapi') {
-    const b = await providerRequest(ctx, provider, 'https://api.proxyapi.ru/proxyapi/balance') ?? {};
+    const b = await providerRequest(ctx, provider, 'https://api.proxyapi.ru/proxyapi/balance', { apiKey }) ?? {};
     return { amount: finite(b.balance), currency: 'RUB' };
   }
   if (provider.id === 'polza') {
     let b;
     try {
-      b = await providerRequest(ctx, provider, 'https://polza.ai/api/v2/balance') ?? {};
+      b = await providerRequest(ctx, provider, 'https://polza.ai/api/v2/balance', { apiKey }) ?? {};
     } catch (error) {
       if (error?.status !== 404) throw error;
-      b = await providerRequest(ctx, provider, 'https://polza.ai/api/v1/balance') ?? {};
+      b = await providerRequest(ctx, provider, 'https://polza.ai/api/v1/balance', { apiKey }) ?? {};
     }
     return {
       amount: finite(b.available ?? b.amount), currency: 'RUB',
@@ -865,7 +957,10 @@ async function getOverview(ctx, cfg, { cache = new Map(), refresh = false, provi
   }
   const key = await describeKey(ctx, provider);
   const dsh = dshModelInfo(ctx, provider);
-  const out = { provider: publicProvider(cfg, provider), providers: providerList(cfg), key, dsh };
+  const out = {
+    provider: publicProvider(cfg, provider), providers: providerList(cfg), key, dsh,
+    onboarding: await onboardingStatus(ctx, cfg),
+  };
   if (!key.configured) return out;
 
   if (provider.id !== 'plusvibeapi') {
@@ -963,11 +1058,26 @@ async function readJsonBody(req) {
   }
 }
 
-function createRouteHandler(ctx, cfg, cache) {
+function cleanKey(value) {
+  const key = typeof value === 'string' ? value.trim() : '';
+  if (key === '') {
+    const error = new Error('API key is required.');
+    error.status = 400;
+    throw error;
+  }
+  if (/\s/.test(key) || key.length > 512) {
+    const error = new Error('API key is malformed.');
+    error.status = 400;
+    throw error;
+  }
+  return key;
+}
+
+function createRouteHandler(ctx, cfg, cache, prefix = ROUTE_PREFIX) {
   return async (req, res) => {
     try {
       const url = new URL(req.url ?? '/', 'http://localhost');
-      const sub = url.pathname.slice(ROUTE_PREFIX.length) || '/';
+      const sub = url.pathname.slice(prefix.length) || '/';
       const method = (req.method ?? 'GET').toUpperCase();
       const pickProvider = (body) => {
         const raw = [url.searchParams.get('provider'), body?.provider]
@@ -987,6 +1097,84 @@ function createRouteHandler(ctx, cfg, cache) {
         return sendJson(res, 200, await getOverview(ctx, cfg, { cache, refresh, providerId: provider.id }));
       }
 
+      if (sub === '/onboarding' && method === 'GET') {
+        return sendJson(res, 200, { ok: true, onboarding: await onboardingStatus(ctx, cfg) });
+      }
+
+      if (sub === '/onboarding/verify' && method === 'POST') {
+        const body = await readJsonBody(req);
+        const provider = pickProvider(body);
+        const value = cleanKey(body?.value);
+        const verified = await verifyProviderCandidate(ctx, provider, value);
+        return sendJson(res, 200, { ok: true, provider: publicProvider(cfg, provider), ...verified });
+      }
+
+      if (sub === '/onboarding/complete' && method === 'POST') {
+        const body = await readJsonBody(req);
+        if (body?.skip === true) {
+          await setOnboardingCompleted(ctx, true);
+          const status = await onboardingStatus(ctx, cfg);
+          return sendJson(res, 200, {
+            ok: true,
+            skipped: true,
+            onboarding: { ...status, completed: true, needed: !status.hasAnyKey },
+            savedKeys: [],
+            addedModels: [],
+          });
+        }
+        const keys = Array.isArray(body?.keys) ? body.keys : [];
+        const models = Array.isArray(body?.models) ? body.models : [];
+        if (keys.length > Object.keys(PROVIDERS).length) return sendJson(res, 400, { error: 'Too many keys.' });
+        if (models.length > Object.keys(PROVIDERS).length * 2) return sendJson(res, 400, { error: 'Too many models.' });
+
+        // Validate every entry before writing anything.
+        const keyEntries = keys.map(item => ({ provider: pickProvider(item), value: cleanKey(item?.value) }));
+        const modelEntries = models.map(item => {
+          const provider = pickProvider(item);
+          const modelId = typeof item?.model === 'string' ? item.model.trim() : '';
+          const channel = typeof item?.channel === 'string' ? item.channel.trim() : '';
+          if (modelId === '' || channel === '') {
+            const error = new Error('Both model and channel are required.');
+            error.status = 400;
+            throw error;
+          }
+          if (modelId.length > 200 || channel.length > 300) {
+            const error = new Error('model or channel is too long.');
+            error.status = 400;
+            throw error;
+          }
+          return { provider, modelId, channel };
+        });
+
+        const credentials = credentialService(ctx);
+        if (keyEntries.length && (!credentials || typeof credentials.set !== 'function')) {
+          return sendJson(res, 503, { error: 'The DSH credential store is unavailable.' });
+        }
+        for (const item of keyEntries) await credentials.set(item.provider.keyRef, item.value);
+        if (keyEntries.length) cache.clear();
+
+        const addedModels = [];
+        const modelErrors = [];
+        for (const item of modelEntries) {
+          try {
+            const result = await addDshModel(ctx, cfg, item.provider, item.modelId, item.channel, cache);
+            addedModels.push({ provider: item.provider.id, model: item.modelId, channel: item.channel, already: result.already });
+          } catch (error) {
+            modelErrors.push({ provider: item.provider.id, model: item.modelId, error: messageOf(error) });
+          }
+        }
+
+        await setOnboardingCompleted(ctx, true);
+        const status = await onboardingStatus(ctx, cfg);
+        return sendJson(res, 200, {
+          ok: true,
+          onboarding: { ...status, completed: true, needed: !status.hasAnyKey },
+          savedKeys: keyEntries.map(item => item.provider.id),
+          addedModels,
+          ...(modelErrors.length ? { modelErrors } : {}),
+        });
+      }
+
       if (sub === '/models' && method === 'POST') {
         const body = await readJsonBody(req);
         const provider = pickProvider(body);
@@ -1000,9 +1188,7 @@ function createRouteHandler(ctx, cfg, cache) {
       if (sub === '/key' && method === 'POST') {
         const body = await readJsonBody(req);
         const provider = pickProvider(body);
-        const value = typeof body?.value === 'string' ? body.value.trim() : '';
-        if (value === '') return sendJson(res, 400, { error: 'API key is required.' });
-        if (/\s/.test(value) || value.length > 512) return sendJson(res, 400, { error: 'API key is malformed.' });
+        const value = cleanKey(body?.value);
         const credentials = credentialService(ctx);
         if (!credentials || typeof credentials.set !== 'function') {
           return sendJson(res, 503, { error: 'The DSH credential store is unavailable.' });
@@ -1057,7 +1243,7 @@ export function apply(ctx, config) {
       throw error;
     }
     return () => { for (const dispose of disposers) { try { dispose(); } catch { /* ignore */ } } };
-  }, 'plusvibe: tools');
+  }, 'ru-ai-gateways: tools');
 
   ctx.inject(['web'], (webCtx) => {
     webCtx.effect(() => {
@@ -1073,13 +1259,27 @@ export function apply(ctx, config) {
         try { disposeFetch?.(); } catch { /* ignore */ }
         try { disposeSearch?.(); } catch { /* ignore */ }
       };
-    }, 'plusvibe: web providers');
+    }, 'ru-ai-gateways: web providers');
   });
 
   ctx.inject(['webServer'], (serverCtx) => {
-    serverCtx.effect(
-      () => serverCtx.webServer.register({ kind: 'prefix', path: ROUTE_PREFIX, handler: createRouteHandler(ctx, cfg, cache) }),
-      'plusvibe: settings api',
-    );
+    serverCtx.effect(() => {
+      const primary = serverCtx.webServer.register({
+        kind: 'prefix', path: ROUTE_PREFIX, handler: createRouteHandler(ctx, cfg, cache),
+      });
+      let legacy;
+      try {
+        legacy = serverCtx.webServer.register({
+          kind: 'prefix', path: LEGACY_ROUTE_PREFIX, handler: createRouteHandler(ctx, cfg, cache, LEGACY_ROUTE_PREFIX),
+        });
+      } catch (error) {
+        primary?.();
+        throw error;
+      }
+      return () => {
+        try { legacy?.(); } catch { /* ignore */ }
+        try { primary?.(); } catch { /* ignore */ }
+      };
+    }, 'ru-ai-gateways: panel api');
   });
 }

@@ -1,7 +1,7 @@
 {
   "meta": {
-    "title": "PlusVibeAPI",
-    "description": "Интеграция с PlusVibeAPI, KodikRouter, AITunnel, ProxyAPI, Polza.ai и RouterAI: каталоги моделей с ценами, добавление моделей в DSH, панель настроек и API-инструменты PlusVibeAPI.",
+    "title": "RU AI Gateways",
+    "description": "Шесть API-шлюзов в одной панели DSH: каталоги и цены моделей, балансы, добавление моделей в маршруты, мастер настройки и API-инструменты PlusVibeAPI.",
     "detail": "docs/DETAIL.md"
   }
 }

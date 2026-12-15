@@ -1,15 +1,16 @@
 window.__ModuleLoader__.load({
-  id: '@local/dsh-plusvibeapi',
+  id: '@local/dsh-ru-ai-gateways',
   factory(require) {
     const React = require('react');
     const h = React.createElement;
     const { useState, useEffect, useCallback, useMemo } = React;
-    const NS = 'plusvibe';
-    const API = '/plusvibe-api';
+    const NS = 'ru-ai-gateways';
+    const LEGACY_SETTINGS_ID = 'plusvibe';
+    const API = '/ru-ai-gateways-api';
 
     const ru = {
-      nav: 'PlusVibeAPI',
-      subtitle: 'Баланс, модели, цены и подключение API-шлюзов в одном месте.',
+      nav: 'RU AI Gateways',
+      subtitle: 'Шесть API-шлюзов в одной панели: ключи, баланс, каталог, цены и маршруты DSH.',
       providerPick: 'API-шлюз',
       refresh: 'Обновить',
       refreshing: 'Обновление…',
@@ -89,11 +90,55 @@ window.__ModuleLoader__.load({
       errorLoad: 'Не удалось загрузить данные API-шлюза',
       retry: 'Повторить',
       footer: 'Веб-поиск и загрузка страниц доступны как провайдеры «PlusVibeAPI» в настройках веб-инструментов. Документация:',
+      onboardingButton: 'Мастер настройки',
+      wizardTitle: 'Мастер настройки',
+      wizardStep: 'Шаг {step} из {total}',
+      wizardClose: 'Закрыть',
+      wizardWelcomeTitle: 'Добро пожаловать в RU AI Gateways',
+      wizardWelcomeText: 'Панель подключает к DSH шесть API-шлюзов. Ключи хранятся в защищённом хранилище учётных данных DSH — не в конфигурации и не в логах.',
+      wizardAvailable: 'Доступные шлюзы',
+      wizardWelcomeHint: 'Мастер поможет добавить ключи, проверит каталоги, покажет балансы и предложит популярные chat-модели. Всё можно изменить позже вручную.',
+      wizardStart: 'Начать',
+      wizardChooseTitle: 'Какие шлюзы настроить?',
+      wizardChooseText: 'Отметьте один или несколько шлюзов. Минимум один, иначе нажмите «Настроить позже».',
+      wizardChooseEmpty: 'Выберите хотя бы один шлюз или настройте их позже.',
+      wizardLater: 'Настроить позже',
+      wizardKeysTitle: 'Введите API-ключи',
+      wizardKeysText: 'Каждый ключ проверяется запросом каталога моделей до сохранения. Для шлюзов без каталога проверка не пройдёт — ключ можно сохранить позже вручную.',
+      wizardVerify: 'Проверить ключ',
+      wizardVerifying: 'Проверка…',
+      wizardVerified: 'Ключ принят: моделей в каталоге — {count}.',
+      wizardKeyRequired: 'Введите ключ для проверки.',
+      wizardVerifyFailed: 'Ключ не принят',
+      wizardBalanceTitle: 'Балансы шлюзов',
+      wizardBalanceText: 'Показаны данные, доступные через API. Для шлюзов без balance-endpoint баланс не поддерживается.',
+      wizardNoBalance: 'Баланс не поддерживается этим шлюзом.',
+      wizardBalanceMissing: 'Баланс не получен.',
+      wizardBalanceError: 'Ошибка баланса',
+      wizardModelsTitle: 'Популярные chat-модели',
+      wizardModelsText: 'Отметьте до двух моделей на шлюз. Их можно добавить в маршрут DSH сразу или пропустить и выбрать позже.',
+      wizardModelsEmpty: 'Для выбранных шлюзов нет доступных chat-моделей.',
+      wizardModel: 'Модель',
+      wizardChannel: 'Канал',
+      wizardSummaryTitle: 'Готово к сохранению',
+      wizardSummaryText: 'Ключей к сохранению: {keys}. Моделей к добавлению: {models}.',
+      wizardNoKeys: 'Ключи не будут сохранены. Мастер можно открыть снова кнопкой «Мастер настройки».',
+      wizardFinish: 'Готово',
+      wizardSaving: 'Сохранение…',
+      wizardSaveFailed: 'Не удалось завершить настройку',
+      wizardSaved: 'Настройка завершена. Мастер больше не откроется автоматически.',
+      wizardSavedSummary: 'Сохранено ключей: {keys}. Добавлено моделей: {models}.',
+      wizardModelErrors: 'Не удалось добавить модели: {list}',
+      wizardBack: 'Назад',
+      wizardNext: 'Далее',
+      wizardSkip: 'Пропустить',
+      wizardSkipDone: 'Мастер закрыт без сохранения ключей. Его можно открыть снова кнопкой «Мастер настройки».',
+      wizardDone: 'Готово',
     };
 
     const en = {
-      nav: 'PlusVibeAPI',
-      subtitle: 'Balances, models, prices and API gateway connections in one place.',
+      nav: 'RU AI Gateways',
+      subtitle: 'Six API gateways in one panel: keys, balances, catalogs, prices and DSH routes.',
       providerPick: 'API gateway',
       refresh: 'Refresh',
       refreshing: 'Refreshing…',
@@ -173,6 +218,50 @@ window.__ModuleLoader__.load({
       errorLoad: 'Could not load API gateway data',
       retry: 'Retry',
       footer: 'Web search and page fetching are also available as “PlusVibeAPI” providers in the web tools settings. Docs:',
+      onboardingButton: 'Setup wizard',
+      wizardTitle: 'Setup wizard',
+      wizardStep: 'Step {step} of {total}',
+      wizardClose: 'Close',
+      wizardWelcomeTitle: 'Welcome to RU AI Gateways',
+      wizardWelcomeText: 'The panel connects six API gateways to DSH. Keys live in the DSH credential store — never in the config or logs.',
+      wizardAvailable: 'Available gateways',
+      wizardWelcomeHint: 'This wizard adds keys, verifies catalogs, shows balances and offers popular chat models. Everything can be changed manually later.',
+      wizardStart: 'Start',
+      wizardChooseTitle: 'Which gateways should be set up?',
+      wizardChooseText: 'Pick one or more gateways. At least one, or choose “Set up later”.',
+      wizardChooseEmpty: 'Pick at least one gateway or set them up later.',
+      wizardLater: 'Set up later',
+      wizardKeysTitle: 'Enter API keys',
+      wizardKeysText: 'Each key is checked against the models catalog before it is saved. A missing catalog will fail verification — save that key manually later.',
+      wizardVerify: 'Verify key',
+      wizardVerifying: 'Verifying…',
+      wizardVerified: 'Key accepted: {count} models in the catalog.',
+      wizardKeyRequired: 'Enter a key to verify.',
+      wizardVerifyFailed: 'Key rejected',
+      wizardBalanceTitle: 'Gateway balances',
+      wizardBalanceText: 'Values come from each gateway API. Gateways without a balance endpoint do not support balances.',
+      wizardNoBalance: 'This gateway does not support a balance.',
+      wizardBalanceMissing: 'Balance was not returned.',
+      wizardBalanceError: 'Balance error',
+      wizardModelsTitle: 'Popular chat models',
+      wizardModelsText: 'Pick up to two models per gateway. Add them to the DSH route now or skip and choose later.',
+      wizardModelsEmpty: 'No chat models are available for the selected gateways.',
+      wizardModel: 'Model',
+      wizardChannel: 'Channel',
+      wizardSummaryTitle: 'Ready to save',
+      wizardSummaryText: 'Keys to save: {keys}. Models to add: {models}.',
+      wizardNoKeys: 'No keys will be saved. Open the wizard again with the “Setup wizard” button.',
+      wizardFinish: 'Done',
+      wizardSaving: 'Saving…',
+      wizardSaveFailed: 'Could not finish setup',
+      wizardSaved: 'Setup complete. The wizard will not open automatically again.',
+      wizardSavedSummary: 'Keys saved: {keys}. Models added: {models}.',
+      wizardModelErrors: 'Could not add models: {list}',
+      wizardBack: 'Back',
+      wizardNext: 'Next',
+      wizardSkip: 'Skip',
+      wizardSkipDone: 'The wizard was closed without saving keys. Open it again with the Setup wizard button.',
+      wizardDone: 'Done',
     };
 
     const S = {
@@ -257,6 +346,285 @@ window.__ModuleLoader__.load({
       return d.toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
     };
 
+    const suggestionKey = (provider, suggestion) => provider + '|' + suggestion.model + '|' + suggestion.channel;
+
+    function balanceText(t, balance, currency) {
+      if (!balance) return t('wizardBalanceMissing');
+      const amount = isNum(balance.amount) ? balance.amount : (isNum(balance.balance_rub) ? balance.balance_rub : balance.balance);
+      const parts = [fmtMoney(amount, balance.currency || currency)];
+      if (isNum(balance.budget)) parts.push(t('balanceBudget', { value: fmtMoney(balance.budget, balance.currency || currency) }));
+      if (isNum(balance.allowance)) parts.push(t('balanceAllowance', { value: fmtMoney(balance.allowance, balance.currency || currency) }));
+      if (isNum(balance.reserved)) parts.push(t('balanceReserved', { value: fmtMoney(balance.reserved, balance.currency || currency) }));
+      return parts.join(' · ');
+    }
+
+    function OnboardingWizard(props) {
+      const { t, gateways, onClose, onSkip, onFinished } = props;
+      const [step, setStep] = useState(0);
+      const [selected, setSelected] = useState(() => gateways.map((gateway) => gateway.id));
+      const [keys, setKeys] = useState({});
+      const [checks, setChecks] = useState({});
+      const [choices, setChoices] = useState({});
+      const [busy, setBusy] = useState(false);
+      const [error, setError] = useState(null);
+
+      useEffect(() => {
+        if (step !== 4) return;
+        setChoices((previous) => {
+          if (Object.keys(previous).length > 0) return previous;
+          const next = {};
+          for (const id of selected) {
+            const first = checks[id]?.data?.suggestions?.[0];
+            if (first) next[suggestionKey(id, first)] = true;
+          }
+          return next;
+        });
+      }, [step]);
+
+      const toggleSelected = (id) => {
+        setSelected((previous) => previous.includes(id) ? previous.filter((item) => item !== id) : [...previous, id]);
+      };
+      const changeKey = (id, value) => {
+        setKeys((previous) => ({ ...previous, [id]: value }));
+        setChecks((previous) => {
+          if (!previous[id]) return previous;
+          const next = { ...previous };
+          delete next[id];
+          return next;
+        });
+      };
+      const skip = async () => {
+        if (busy) return;
+        setBusy(true);
+        setError(null);
+        try {
+          await onSkip();
+        } catch (failure) {
+          setError(String(failure?.message || failure));
+        } finally {
+          setBusy(false);
+        }
+      };
+      const verify = async (id) => {
+        const value = String(keys[id] || '').trim();
+        if (value === '') {
+          setChecks((previous) => ({ ...previous, [id]: { status: 'error', error: t('wizardKeyRequired') } }));
+          return;
+        }
+        setChecks((previous) => ({ ...previous, [id]: { status: 'loading' } }));
+        try {
+          const res = await fetch(API + '/onboarding/verify', {
+            method: 'POST', credentials: 'same-origin',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({ provider: id, value }),
+          });
+          const data = await res.json().catch(() => null);
+          if (!res.ok || !data?.ok) throw new Error(data?.error || ('HTTP ' + res.status));
+          setChecks((previous) => ({ ...previous, [id]: { status: 'ok', data } }));
+        } catch (failure) {
+          setChecks((previous) => ({ ...previous, [id]: { status: 'error', error: String(failure?.message || failure) } }));
+        }
+      };
+
+      const allVerified = selected.length > 0 && selected.every((id) => checks[id]?.status === 'ok');
+      const suggestions = selected.flatMap((id) => (checks[id]?.data?.suggestions || []).map((suggestion) => ({
+        ...suggestion, provider: id, choiceKey: suggestionKey(id, suggestion),
+      })));
+      const chosenCount = Object.values(choices).filter(Boolean).length;
+      const verifiedKeys = selected.filter((id) => checks[id]?.status === 'ok');
+      const canNext = step === 0
+        || (step === 1 && selected.length > 0)
+        || (step === 2 && allVerified)
+        || step === 3
+        || step === 4;
+
+      async function finish() {
+        if (busy) return;
+        setBusy(true);
+        setError(null);
+        try {
+          const body = {
+            keys: verifiedKeys.map((id) => ({ provider: id, value: String(keys[id] || '').trim() })),
+            models: suggestions.filter((suggestion) => choices[suggestion.choiceKey]).map((suggestion) => ({
+              provider: suggestion.provider, model: suggestion.model, channel: suggestion.channel,
+            })),
+          };
+          const res = await fetch(API + '/onboarding/complete', {
+            method: 'POST', credentials: 'same-origin',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify(body),
+          });
+          const data = await res.json().catch(() => null);
+          if (!res.ok || !data?.ok) throw new Error(data?.error || ('HTTP ' + res.status));
+          onFinished(data);
+        } catch (failure) {
+          setError(String(failure?.message || failure));
+        } finally {
+          setBusy(false);
+        }
+      }
+
+      const titles = [
+        t('wizardWelcomeTitle'),
+        t('wizardChooseTitle'),
+        t('wizardKeysTitle'),
+        t('wizardBalanceTitle'),
+        t('wizardModelsTitle'),
+        t('wizardSummaryTitle'),
+      ];
+      let body = [];
+      if (step === 0) {
+        body = [
+          h('p', { style: S.hint }, t('wizardWelcomeText')),
+          h('div', { style: { ...S.muted, fontWeight: 600 } }, t('wizardAvailable')),
+          h('div', { style: { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 8 } },
+            gateways.map((gateway) => h('div', { key: gateway.id, style: { ...S.channelRow, padding: '9px 11px' } },
+              h('div', null,
+                h('div', { style: { fontWeight: 600 } }, gateway.label),
+                h('div', { style: S.muted }, gateway.keyRef || gateway.route || gateway.id),
+              ),
+            )),
+          ),
+          h('p', { style: S.hint }, t('wizardWelcomeHint')),
+        ];
+      } else if (step === 1) {
+        body = [
+          h('p', { style: S.hint }, t('wizardChooseText')),
+          ...gateways.map((gateway) => h('label', { key: gateway.id, style: { ...S.channelRow, cursor: 'pointer' } },
+            h('input', {
+              type: 'checkbox', checked: selected.includes(gateway.id),
+              onChange: () => toggleSelected(gateway.id),
+            }),
+            h('div', { style: { display: 'flex', flexDirection: 'column', gap: 2, flex: 1 } },
+              h('div', { style: { fontWeight: 600 } }, gateway.label),
+              h('div', { style: S.muted }, (gateway.route || gateway.id) + ' · ' + (gateway.keyRef || gateway.id)),
+            ),
+          )),
+          selected.length === 0 ? h('p', { style: { ...S.hint, color: 'var(--dsw-alias-state-warn-primary)' } }, t('wizardChooseEmpty')) : null,
+          h('div', null, h('button', { type: 'button', style: S.btnGhost, disabled: busy, onClick: skip }, t('wizardLater'))),
+        ];
+      } else if (step === 2) {
+        body = [
+          h('p', { style: S.hint }, t('wizardKeysText')),
+          ...selected.map((id) => {
+            const gateway = gateways.find((item) => item.id === id) || { id, label: id };
+            const check = checks[id] || {};
+            return h('div', { key: id, style: { ...S.card, padding: '12px 14px' } },
+              h('div', { style: S.cardHead },
+                h('div', null,
+                  h('div', { style: { fontWeight: 600 } }, gateway.label),
+                  h('div', { style: S.muted }, gateway.keyRef || gateway.id),
+                ),
+                check.status === 'ok' ? h('span', { style: S.ok }, '✓') : null,
+              ),
+              h('div', { style: S.row },
+                h('input', {
+                  style: S.input, type: 'password', autoComplete: 'off', spellCheck: false,
+                  placeholder: t('keyPlaceholder'), value: keys[id] || '', disabled: busy || check.status === 'loading',
+                  onChange: (event) => changeKey(id, event.target.value),
+                  onKeyDown: (event) => { if (event.key === 'Enter') verify(id); },
+                }),
+                h('button', {
+                  type: 'button', style: { ...S.btnGhost, opacity: busy || check.status === 'loading' ? 0.6 : 1 },
+                  disabled: busy || check.status === 'loading', onClick: () => verify(id),
+                }, check.status === 'loading' ? t('wizardVerifying') : t('wizardVerify')),
+              ),
+              check.status === 'ok'
+                ? h('p', { style: S.ok }, t('wizardVerified', { count: check.data.chatModelCount ?? check.data.modelCount ?? 0 }))
+                : null,
+              check.status === 'error'
+                ? h('p', { style: S.err }, t('wizardVerifyFailed') + ': ' + check.error)
+                : null,
+            );
+          }),
+        ];
+      } else if (step === 3) {
+        body = [
+          h('p', { style: S.hint }, t('wizardBalanceText')),
+          ...selected.map((id) => {
+            const gateway = gateways.find((item) => item.id === id) || { id, label: id, currency: 'RUB' };
+            const data = checks[id]?.data;
+            let text = t('wizardBalanceMissing');
+            let style = S.hint;
+            if (data) {
+              if (!data.balanceSupported) text = t('wizardNoBalance');
+              else if (data.balanceError) { text = t('wizardBalanceError') + ': ' + data.balanceError; style = S.err; }
+              else text = balanceText(t, data.balance, gateway.currency);
+            }
+            return h('div', { key: id, style: { ...S.card, padding: '12px 14px' } },
+              h('div', { style: S.cardHead }, h('div', { style: { fontWeight: 600 } }, gateway.label), h('div', { style: { ...style, textAlign: 'right' } }, text)),
+            );
+          }),
+        ];
+      } else if (step === 4) {
+        body = [
+          h('p', { style: S.hint }, t('wizardModelsText')),
+          suggestions.length === 0 ? h('p', { style: S.hint }, t('wizardModelsEmpty')) : null,
+          ...selected.map((id) => {
+            const gateway = gateways.find((item) => item.id === id) || { id, label: id };
+            const items = suggestions.filter((suggestion) => suggestion.provider === id);
+            if (items.length === 0) return null;
+            return h('div', { key: id, style: { ...S.card, padding: '12px 14px' } },
+              h('div', { style: { fontWeight: 600 } }, gateway.label),
+              ...items.map((suggestion) => h('label', { key: suggestion.choiceKey, style: { ...S.channelRow, cursor: 'pointer' } },
+                h('input', {
+                  type: 'checkbox', checked: !!choices[suggestion.choiceKey],
+                  onChange: (event) => setChoices((previous) => ({ ...previous, [suggestion.choiceKey]: event.target.checked })),
+                }),
+                h('div', { style: { display: 'flex', flexDirection: 'column', gap: 2, flex: 1 } },
+                  h('div', { style: { fontWeight: 500 } }, suggestion.name || suggestion.model),
+                  h('div', { style: S.muted }, suggestion.model + (suggestion.channel !== suggestion.model ? ' → ' + suggestion.channel : '')),
+                ),
+              )),
+            );
+          }),
+        ];
+      } else {
+        body = [
+          h('p', { style: S.hint }, t('wizardSummaryText', { keys: verifiedKeys.length, models: chosenCount })),
+          verifiedKeys.length === 0 ? h('p', { style: S.warn || S.hint }, t('wizardNoKeys')) : null,
+          h('div', { style: { display: 'flex', flexDirection: 'column', gap: 6 } },
+            verifiedKeys.map((id) => {
+              const gateway = gateways.find((item) => item.id === id) || { id, label: id };
+              return h('div', { key: id, style: S.muted }, '✓ ' + gateway.label + ' · ' + (gateway.keyRef || id));
+            }),
+          ),
+        ];
+      }
+
+      return h('div', { style: S.page },
+        h('div', { style: S.header },
+          h('div', null,
+            h('h1', { style: S.h1 }, t('wizardTitle')),
+            h('p', { style: S.sub }, t('wizardStep', { step: step + 1, total: 6 })),
+          ),
+          h('button', { type: 'button', style: S.btnGhost, disabled: busy, onClick: onClose }, t('wizardClose')),
+        ),
+        h('section', { style: S.card },
+          h('h2', { style: S.h2 }, titles[step]),
+          ...body,
+        ),
+        error ? h('div', { style: S.card }, h('p', { style: S.err }, t('wizardSaveFailed') + ': ' + error)) : null,
+        h('div', { style: { ...S.row, justifyContent: 'space-between' } },
+          h('div', { style: S.row },
+            step > 0 ? h('button', { type: 'button', style: S.btnGhost, disabled: busy, onClick: () => setStep((value) => value - 1) }, t('wizardBack')) : null,
+          ),
+          h('div', { style: S.row },
+            step < 5 ? h('button', { type: 'button', style: S.btnGhost, disabled: busy, onClick: skip }, t('wizardSkip')) : null,
+            step < 5
+              ? h('button', {
+                  type: 'button', style: { ...S.btn, opacity: canNext && !busy ? 1 : 0.5 },
+                  disabled: !canNext || busy, onClick: () => setStep((value) => value + 1),
+                }, t('wizardNext'))
+              : h('button', {
+                  type: 'button', style: { ...S.btn, opacity: busy ? 0.5 : 1 },
+                  disabled: busy, onClick: finish,
+                }, busy ? t('wizardSaving') : t('wizardFinish')),
+          ),
+        ),
+      );
+    }
+
     function Panel(props) {
       const t = props.t;
       const [state, setState] = useState({ phase: 'loading', data: null, error: null });
@@ -272,7 +640,10 @@ window.__ModuleLoader__.load({
       const [search, setSearch] = useState({ phase: 'idle' });
       const [providerId, setProviderId] = useState('plusvibeapi');
       const [providerOptions, setProviderOptions] = useState([]);
+      const [wizardOpen, setWizardOpen] = useState(false);
+      const [banner, setBanner] = useState(null);
       const providerRef = React.useRef(providerId);
+      const autoWizardRef = React.useRef(false);
       providerRef.current = providerId;
 
       const load = useCallback(async (force) => {
@@ -293,6 +664,39 @@ window.__ModuleLoader__.load({
       }, [providerId]);
 
       useEffect(() => { load(); }, [load]);
+
+      useEffect(() => {
+        if (autoWizardRef.current) return;
+        if (state.phase !== 'ready' || !state.data) return;
+        autoWizardRef.current = true;
+        if (state.data.onboarding?.needed) setWizardOpen(true);
+      }, [state.phase, state.data]);
+
+      const finishWizard = useCallback((result) => {
+        setWizardOpen(false);
+        const keys = Array.isArray(result?.savedKeys) ? result.savedKeys.length : 0;
+        const added = Array.isArray(result?.addedModels) ? result.addedModels.length : 0;
+        const errors = Array.isArray(result?.modelErrors) ? result.modelErrors : [];
+        let text = t('wizardSaved') + ' ' + t('wizardSavedSummary', { keys, models: added });
+        if (errors.length > 0) {
+          text += ' ' + t('wizardModelErrors', { list: errors.map((item) => item.model + ': ' + item.error).join('; ') });
+        }
+        setBanner({ kind: errors.length > 0 ? 'err' : 'ok', text });
+        setTimeout(() => { load(); }, 800);
+      }, [load, t]);
+
+      const skipWizard = useCallback(async () => {
+        const res = await fetch(API + '/onboarding/complete', {
+          method: 'POST', credentials: 'same-origin',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ skip: true }),
+        });
+        const data = await res.json().catch(() => null);
+        if (!res.ok || !data?.ok) throw new Error(data?.error || ('HTTP ' + res.status));
+        setWizardOpen(false);
+        setBanner({ kind: 'ok', text: t('wizardSkipDone') });
+        setTimeout(() => { load(); }, 800);
+      }, [load, t]);
 
       function switchProvider(id) {
         if (id === providerId) return;
@@ -448,17 +852,35 @@ window.__ModuleLoader__.load({
       if (isNum(bal?.budget)) balanceDetails.push(t('balanceBudget', { value: fmtMoney(bal.budget, balCurrency) }));
       if (isNum(bal?.allowance)) balanceDetails.push(t('balanceAllowance', { value: fmtMoney(bal.allowance, balCurrency) }));
 
+      if (wizardOpen) {
+        return h(OnboardingWizard, {
+          t,
+          gateways,
+          onClose: () => setWizardOpen(false),
+          onSkip: skipWizard,
+          onFinished: finishWizard,
+        });
+      }
+
       return h('div', { style: S.page },
         h('div', { style: S.header },
           h('div', null,
-            h('h1', { style: S.h1 }, gateway.label),
+            h('h1', { style: S.h1 }, t('nav')),
             h('p', { style: S.sub }, t('subtitle')),
           ),
           h('div', { style: { display: 'flex', alignItems: 'center', gap: 8 } },
             pill,
+            h('button', {
+              type: 'button',
+              style: { ...S.btnGhost, opacity: data === null ? 0.5 : 1 },
+              disabled: data === null,
+              onClick: () => { setWizardOpen(true); setBanner(null); },
+            }, t('onboardingButton')),
             h('button', { type: 'button', style: { ...S.btnGhost, opacity: loading ? 0.6 : 1 }, disabled: loading, onClick: () => load(true) }, loading ? t('refreshing') : t('refresh')),
           ),
         ),
+
+        banner ? h('div', { style: S.card }, h('p', { role: 'status', style: banner.kind === 'err' ? S.err : S.ok }, banner.text)) : null,
 
         gateways.length > 1
           ? h('div', { style: S.row, role: 'tablist', 'aria-label': t('providerPick') },
@@ -724,19 +1146,41 @@ window.__ModuleLoader__.load({
     return {
       inject: ['slots', 'locale'],
       apply(ctx) {
-        ctx.effect(() => ctx.locale.register(NS, { ru, en }), 'plusvibe: dictionaries');
+        ctx.effect(() => ctx.locale.register(NS, { ru, en }), 'ru-ai-gateways: dictionaries');
         const t = ctx.locale.bind(NS);
 
         ctx.slots.inject('settings.section.icon', () => ctx.slots.register({
           name: 'settings.section.icon',
-          id: NS,
+          id: LEGACY_SETTINGS_ID,
           order: 45,
         }, NavIcon));
 
         ctx.slots.inject('settings.section', () => ctx.slots.register({
           name: 'settings.section',
-          id: NS,
+          id: LEGACY_SETTINGS_ID,
           order: 45,
+          label: () => t('nav'),
+          locale: NS,
+          inject: () => ({ t }),
+        }, (owner = {}) => h(Panel, { t: owner.t || t })));
+
+        ctx.slots.inject('sidebar.panellist', () => ctx.slots.register({
+          name: 'sidebar.panellist',
+          id: NS,
+          key: NS,
+          order: 50,
+          label: () => t('nav'),
+          locale: NS,
+          inject: () => ({ t }),
+        }, (owner = {}) => h('span', {
+          style: { display: 'inline-flex', alignItems: 'center', gap: 8, minWidth: 0 },
+        }, h(NavIcon, { size: 16 }), h('span', null, owner.t ? owner.t('nav') : t('nav')))));
+
+        ctx.slots.inject('main', () => ctx.slots.register({
+          name: 'main',
+          id: NS,
+          key: NS,
+          order: 50,
           label: () => t('nav'),
           locale: NS,
           inject: () => ({ t }),

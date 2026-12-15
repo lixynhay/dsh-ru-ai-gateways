@@ -1,21 +1,23 @@
 {
-  "name": "@local/dsh-plusvibeapi",
-  "version": "1.1.0",
+  "name": "@local/dsh-ru-ai-gateways",
+  "version": "2.0.0",
   "private": true,
-  "description": "Unofficial DeepSeek Harness integration for PlusVibeAPI, KodikRouter, AITunnel, ProxyAPI, Polza.ai and RouterAI: model catalogs, DSH model setup, API tools and a settings dashboard.",
+  "description": "Multi-gateway AI integration for DeepSeek Harness: PlusVibeAPI, KodikRouter, AITunnel, ProxyAPI, Polza.ai and RouterAI — catalogs, balances, DSH routes, API tools and a setup wizard.",
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/lixynhay/dsh-plusvibeapi.git"
+    "url": "git+https://github.com/lixynhay/dsh-ru-ai-gateways.git"
   },
   "bugs": {
-    "url": "https://github.com/lixynhay/dsh-plusvibeapi/issues"
+    "url": "https://github.com/lixynhay/dsh-ru-ai-gateways/issues"
   },
-  "homepage": "https://github.com/lixynhay/dsh-plusvibeapi#readme",
+  "homepage": "https://github.com/lixynhay/dsh-ru-ai-gateways#readme",
   "keywords": [
     "deepseek-harness",
     "dsh",
     "dsh-plugin",
+    "ai-gateway",
+    "ru-ai-gateways",
     "plusvibeapi",
     "kodikrouter",
     "aitunnel",
@@ -50,7 +52,9 @@
       "platform": "web",
       "inject": [
         "@deepseek-ai/dsh-client-locale",
-        "@deepseek-ai/dsh-client-ui-settings"
+        "@deepseek-ai/dsh-client-ui-settings",
+        "@deepseek-ai/dsh-client-ui-sidebar",
+        "@deepseek-ai/dsh-client-ui-layout"
       ]
     }
   }

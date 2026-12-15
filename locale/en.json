@@ -1,7 +1,7 @@
 {
   "meta": {
-    "title": "PlusVibeAPI",
-    "description": "PlusVibeAPI, KodikRouter, AITunnel, ProxyAPI, Polza.ai and RouterAI in one DSH plugin: model catalogs with prices, one-click DSH model setup, a settings dashboard, and PlusVibeAPI API tools.",
+    "title": "RU AI Gateways",
+    "description": "Six API gateways in one DSH panel: model catalogs and prices, balances, one-click DSH model setup, a setup wizard, and PlusVibeAPI API tools.",
     "detail": "docs/DETAIL.md"
   }
 }

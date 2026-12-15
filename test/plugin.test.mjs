@@ -38,17 +38,23 @@ function makeHarness(initialKey, options = {}) {
       if (name === 'configEditor') return options.editor;
       return undefined;
     },
+    fiber: options.editor?.ownRow ? { entry: options.editor.ownRow } : undefined,
     effect(fn) { return fn(); },
     inject(deps, callback) { callback(ctx); },
   };
-  apply(ctx, {});
-  return { tools, searchProviders, fetchProviders, routes, calls, credentials };
+  apply(ctx, options.config || {});
+  return { tools, searchProviders, fetchProviders, routes, calls, credentials, ownRow: options.editor?.ownRow };
 }
 
 function invoke(route, method, url, body) {
+  const parsed = new URL(url, 'http://localhost');
+  const prefixes = ['/plusvibe-api', '/ru-ai-gateways-api'];
+  const matched = prefixes.find((prefix) => parsed.pathname === prefix || parsed.pathname.startsWith(prefix + '/'));
+  const tail = matched ? parsed.pathname.slice(matched.length) : parsed.pathname;
+  const normalized = route.path + tail + parsed.search;
   const req = Readable.from(body === undefined ? [] : [Buffer.from(JSON.stringify(body))]);
   req.method = method;
-  req.url = url;
+  req.url = normalized;
   req.headers = {};
   return new Promise((resolve, reject) => {
     const chunks = [];
@@ -82,7 +88,8 @@ test('apply registers seven tools, two web providers and the settings route', ()
   assert.equal(fetchProviders[0].id, 'plusvibe');
   assert.equal(searchProviders[0].available(), true);
   assert.equal(routes[0].kind, 'prefix');
-  assert.equal(routes[0].path, '/plusvibe-api');
+  assert.equal(routes[0].path, '/ru-ai-gateways-api');
+  assert.equal(routes[1].path, '/plusvibe-api');
   assert.equal(routes[0].auth, undefined, 'route keeps the web server default (required) auth');
   assert.deepEqual(tools.get('plusvibe_search').parameters.required, ['query']);
   assert.deepEqual(tools.get('plusvibe_extract').parameters.required, ['urls']);
@@ -131,7 +138,7 @@ test('invalid key maps to a helpful 401 error', { skip: !LIVE_KEY }, async () =>
   const h = makeHarness('sk-pv-invalid-key-for-test');
   await assert.rejects(() => h.tools.get('plusvibe_balance').execute({}, {}), (error) => {
     assert.equal(error.status, 401);
-    assert.match(error.message, /Settings → PlusVibe/);
+    assert.match(error.message, /RU AI Gateways → PlusVibeAPI/);
     return true;
   });
 });
@@ -264,13 +271,15 @@ function makeEditor(initialModels) {
       },
     },
   };
+  const ownRow = { options: { id: 'ru-ai-gateways', config: {} } };
   const editor = {
     row,
+    ownRow,
     edits: 0,
     writes: 0,
-    entries: () => [row],
+    entries: () => [row, ownRow],
     async edit(entry, change) {
-      assert.equal(entry, row);
+      assert.ok(entry === row || entry === ownRow, 'unexpected config entry');
       editor.edits += 1;
       const current = structuredClone(entry.options.config);
       const next = change(current);
@@ -683,8 +692,117 @@ test('route: unknown provider is a 400 and provider HTTP errors keep that provid
     assert.equal(res.body.key.configured, true);
     assert.equal(res.body.models, undefined);
     assert.match(res.body.modelsError, /Polza\.ai 401: invalid token/);
-    assert.match(res.body.modelsError, /Settings → Polza\.ai/);
+    assert.match(res.body.modelsError, /RU AI Gateways → Polza\.ai/);
     assert.match(res.body.balanceError, /Polza\.ai 401/);
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+});
+
+test('onboarding: first run is exposed and verification uses the candidate key without storing it', async () => {
+  const editor = makeEditor([]);
+  const h = makeHarness(undefined, { editor });
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = stubPlusVibeFetch();
+  try {
+    const before = await invoke(h.routes[0], 'GET', '/ru-ai-gateways-api/overview');
+    assert.equal(before.status, 200);
+    assert.deepEqual(before.body.onboarding, { completed: false, hasAnyKey: false, needed: true });
+
+    const verified = await invoke(h.routes[0], 'POST', '/ru-ai-gateways-api/onboarding/verify', {
+      provider: 'plusvibeapi', value: '  sk-candidate  ',
+    });
+    assert.equal(verified.status, 200);
+    assert.equal(verified.body.ok, true);
+    assert.equal(verified.body.modelCount, 2);
+    assert.equal(verified.body.chatModelCount, 1);
+    assert.equal(verified.body.suggestions[0].model, 'model-one');
+    assert.equal(verified.body.suggestions[0].channel, 'model-one');
+    assert.equal(h.calls.set.length, 0, 'verification must not write the key');
+
+    const malformed = await invoke(h.routes[0], 'POST', '/ru-ai-gateways-api/onboarding/verify', {
+      provider: 'plusvibeapi', value: 'bad key',
+    });
+    assert.equal(malformed.status, 400);
+
+    const unknown = await invoke(h.routes[0], 'POST', '/ru-ai-gateways-api/onboarding/verify', {
+      provider: 'nope', value: '',
+    });
+    assert.equal(unknown.status, 400);
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+});
+
+test('onboarding: complete saves multiple keys, adds a model and records the flag', async () => {
+  const editor = makeEditor([]);
+  const h = makeHarness(undefined, { editor });
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = stubPlusVibeFetch();
+  try {
+    const done = await invoke(h.routes[0], 'POST', '/ru-ai-gateways-api/onboarding/complete', {
+      keys: [
+        { provider: 'plusvibeapi', value: 'sk-pv' },
+        { provider: 'kodikrouter', value: 'sk-kd' },
+      ],
+      models: [{ provider: 'plusvibeapi', model: 'model-one', channel: 'model-one:cheap' }],
+    });
+    assert.equal(done.status, 200);
+    assert.equal(done.body.ok, true);
+    assert.deepEqual(done.body.savedKeys.sort(), ['kodikrouter', 'plusvibeapi']);
+    assert.equal(done.body.addedModels.length, 1);
+    assert.equal(done.body.addedModels[0].already, false);
+    assert.equal(editor.ownRow.options.config.onboarding_completed, true);
+    assert.equal(JSON.stringify(editor.row.options.config).includes('sk-pv'), false, 'keys must not reach the profile config');
+    assert.equal(JSON.stringify(editor.ownRow.options.config).includes('sk-pv'), false, 'keys must not reach the plugin config');
+    assert.ok(editor.row.options.config.providers.plusvibeapi.models.some((model) => model.id === 'model-one:cheap'));
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+
+  const fresh = makeHarness('sk-pv', { config: { onboarding_completed: true } });
+  const realFetch2 = globalThis.fetch;
+  globalThis.fetch = stubPlusVibeFetch();
+  try {
+    const after = await invoke(fresh.routes[0], 'GET', '/ru-ai-gateways-api/overview');
+    assert.equal(after.body.onboarding.completed, true);
+    assert.equal(after.body.onboarding.hasAnyKey, true);
+    assert.equal(after.body.onboarding.needed, false);
+  } finally {
+    globalThis.fetch = realFetch2;
+  }
+});
+
+test('onboarding: skip closes the wizard and records the flag without keys', async () => {
+  const editor = makeEditor([]);
+  const h = makeHarness(undefined, { editor });
+
+  const skipped = await invoke(h.routes[0], 'POST', '/ru-ai-gateways-api/onboarding/complete', { skip: true });
+  assert.equal(skipped.status, 200);
+  assert.equal(skipped.body.ok, true);
+  assert.equal(skipped.body.skipped, true);
+  assert.deepEqual(skipped.body.savedKeys, []);
+  assert.equal(h.calls.set.length, 0);
+  assert.equal(editor.ownRow.options.config.onboarding_completed, true);
+});
+
+test('rename keeps the six provider routes, added models and the legacy API prefix', async () => {
+  const editor = makeEditor([{ id: 'model-one', name: 'Model One', contextWindow: 900000, maxTokens: 393216 }]);
+  const h = makeHarness('sk-test', { editor });
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = stubPlusVibeFetch();
+  try {
+    const overview = await invoke(h.routes[0], 'GET', '/ru-ai-gateways-api/overview');
+    assert.equal(overview.status, 200);
+    assert.deepEqual(overview.body.providers.map((provider) => provider.id), [
+      'plusvibeapi', 'kodikrouter', 'aitunnel', 'proxyapi', 'polza', 'routerai',
+    ]);
+    assert.equal(overview.body.provider.id, 'plusvibeapi');
+    assert.ok(overview.body.dsh.models.some((model) => model.id === 'model-one'));
+
+    const legacy = await invoke(h.routes[1], 'GET', '/plusvibe-api/overview');
+    assert.equal(legacy.status, 200);
+    assert.equal(legacy.body.key.configured, true);
   } finally {
     globalThis.fetch = realFetch;
   }
